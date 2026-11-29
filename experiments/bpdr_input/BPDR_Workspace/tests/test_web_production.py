@@ -213,5 +213,32 @@ class IntentStateTests(unittest.TestCase):
             self.assertNotIn("C5", c["question_text"] + c["option_a"]["label"] + c["option_b"]["label"])
 
 
+class StoppingRuleTests(unittest.TestCase):
+    def _b(self, p, t):
+        return {"factor": "boundary", "p_split": p, "boundary_s": t, "start_s": t - 0.4, "end_s": t + 0.4,
+                "lowest_confidence_score": 1.0 - abs(2.0 * p - 1.0)}
+
+    def test_t1_ranking_equals_lowest_confidence_above_tau(self):
+        # Spec T1: with unit impact the stopping rule ranks exactly like lowest-confidence among asked candidates.
+        cands = [self._b(p, 0.5 + i) for i, p in enumerate([0.50, 0.40, 0.62, 0.35, 0.80, 0.05])]
+        asked = qe.select_questions(cands, k=5, strategy="stopping_rule")
+        ref = [c for c in sorted(cands, key=lambda c: -c["lowest_confidence_score"])
+               if qe.stopping_rule_score(c["p_split"]) >= qe.STOPPING_RULE_TAU_BOUNDARY]
+        self.assertEqual({c["boundary_s"] for c in asked}, {c["boundary_s"] for c in ref})
+        order = qe.select_questions(cands, k=2, strategy="stopping_rule")
+        self.assertEqual({c["boundary_s"] for c in order}, {c["boundary_s"] for c in ref[:2]})
+
+    def test_asks_nothing_when_all_confident_and_never_asks_pitch(self):
+        confident = [self._b(0.97, 1.0), self._b(0.03, 2.0), self._b(0.92, 3.0)]
+        self.assertEqual(qe.select_questions(confident, k=3, strategy="stopping_rule"), [])
+        pitch = {"factor": "pitch", "p_error": 0.5, "start_s": 0.0, "end_s": 1.0}
+        self.assertEqual(qe.select_questions([pitch], k=3, strategy="stopping_rule"), [])
+
+    def test_dead_zone_and_cap(self):
+        self.assertEqual(qe.stopping_rule_score(0.92), 0.0)  # min(p,1-p)=0.08 <= eps
+        many = [self._b(0.5, 0.5 + i) for i in range(6)]
+        self.assertEqual(len(qe.select_questions(many, k=3, strategy="stopping_rule")), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

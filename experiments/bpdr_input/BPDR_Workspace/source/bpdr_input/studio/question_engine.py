@@ -25,6 +25,9 @@ from . import boundary, evidence as E, span_repair, synth
 DEFAULT_K = 3
 MAX_K = 5
 LISTENER_FLIP_EPS = 0.10
+# Frozen calibrated-confidence stopping rule (debate_room/FROZEN_voi_v2_2.json, spec v2.2). Opt-in strategy only.
+# tau is the deployed boundary threshold fitted on development windows at X = 10% false-ask; tau_pitch is not fitted.
+STOPPING_RULE_TAU_BOUNDARY = 0.21332
 
 DEFAULT_CALIBRATION = {
     "boundary_temp": 1.35,
@@ -47,6 +50,12 @@ def policy_hash(params: Optional[Dict[str, Any]] = None) -> str:
     }
     raw = json.dumps(cfg, sort_keys=True).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
+
+
+def stopping_rule_score(p: float, eps: float = LISTENER_FLIP_EPS) -> float:
+    """Boundary EVOI with unit impact: max(0, min(p, 1-p) - eps). Zero in the dead zone (spec v2.2, section 1)."""
+    p = float(np.clip(p, 0.0, 1.0))
+    return max(0.0, min(p, 1.0 - p) - float(eps))
 
 
 def _sigmoid(z: float) -> float:
@@ -356,6 +365,15 @@ def select_questions(
     if strategy == "lowest_confidence":
         ranked = sorted(cands, key=lambda c: c.get("lowest_confidence_score", 0.0), reverse=True)
         return ranked[:k_eff]
+
+    if strategy == "stopping_rule":
+        # Boundary questions only: tau_pitch is not fitted (pitch p is calibrated on injected errors; waits for R-4).
+        scored = [(stopping_rule_score(c["p_split"]), c) for c in cands if c.get("factor") == "boundary" and "p_split" in c]
+        asked = [(s, c) for s, c in scored if s >= STOPPING_RULE_TAU_BOUNDARY]
+        asked.sort(key=lambda sc: (-sc[0], abs(float(sc[1]["p_split"]) - 0.5), float(sc[1].get("boundary_s", sc[1].get("start_s", 0.0)))))
+        chosen = [c for _, c in asked[:k_eff]]
+        chosen.sort(key=lambda c: c.get("start_s", c.get("boundary_s", 0.0)))
+        return chosen
 
     if strategy != "eig":
         raise ValueError(f"Unknown question selection strategy: {strategy}")
