@@ -5,16 +5,21 @@ Serves the static HTML/CSS/ES-module UI (`web/`) and wraps `studio.pipeline`,
 `studio.confirmation`, and `studio.retention`.
 """
 import argparse
+import asyncio
+import contextlib
 import hashlib
 import json
 import mimetypes
 import re
 import shutil
 import time
+import traceback
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import anyio
 import numpy as np
 import soundfile as sf
 from starlette.applications import Starlette
@@ -69,7 +74,7 @@ CLAIMS_LEDGER = {
         {
             "claim": "Active Intent Confirmation (AIC) development simulation",
             "evidence": "Evaluated on 39 Vocadito windows (A1 oracle & A2 noisy user) and 498 v64 development records with leave-one-out selection, paired CIs, recall ceilings and a measured harm rate (aic_dev_evaluation/0.2). Expected-information-gain selection is NOT shown to beat lowest-confidence selection.",
-            "limit": "Simulated users only; human pilot requires ethics approval. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
+            "limit": "Simulated users only; human pilot requires ethics approval. Downstream pipeline impact requires teammate adoption of sidecar/intent_map. The deployed question set also excludes pitch questions on spans that repair cannot change (product filter actionable_pitch_v1); the simulated evaluation used the unfiltered set and was not re-run with the filter.",
         },
     ],
     "do_not_claim": [
@@ -91,6 +96,49 @@ CLAIMS_LEDGER = {
 
 def _json_err(msg: str, status_code: int = 400) -> JSONResponse:
     return JSONResponse({"error": msg}, status_code=status_code)
+
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024   # a 20 s phrase is under 8 MB even as 48 kHz stereo float; longer files are trimmed
+MAX_ROOM_BYTES = 4 * 1024 * 1024
+_MULTIPART_OVERHEAD = 64 * 1024
+
+
+def _too_large(request: Request, limit: int) -> Optional[JSONResponse]:
+    """Reject oversized bodies from the Content-Length header before the multipart parser buffers them."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit + _MULTIPART_OVERHEAD:
+        mb = limit // (1024 * 1024)
+        return _json_err(f"That file is too large. The limit is {mb} MB; try a shorter recording.", 413)
+    return None
+
+
+def _scrub_paths(obj: Any) -> Any:
+    """Never send this machine's absolute folder names to the browser (privacy; paths become workspace-relative)."""
+    roots = {str(WORKSPACE), str(WORKSPACE).replace("\\", "/")}
+
+    def fix(v: Any) -> Any:
+        if isinstance(v, str):
+            for r in roots:
+                v = v.replace(r + "\\", "").replace(r + "/", "")
+            return v
+        if isinstance(v, dict):
+            return {k: fix(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [fix(x) for x in v]
+        return v
+
+    return fix(obj)
+
+
+# Only audio and the hand-off sidecar are downloadable. session.json (paths, consent, verdict) never is.
+SERVABLE_FILE = re.compile(r"^(?:prepared/)?[A-Za-z0-9_.-]+\.wav$|^prepared/sidecar\.json$")
+
+UNREADABLE_AUDIO = "That file could not be read as audio. Please use a WAV recording."
+
+
+async def _read_limited(upload: Any, limit: int) -> Optional[bytes]:
+    data = await upload.read(limit + 1)
+    return None if len(data) > limit else data
 
 
 def _sha256_file(path: Path) -> Optional[str]:
@@ -169,7 +217,7 @@ async def health(request: Request) -> JSONResponse:
         "status": "ok",
         "application": "bpdr_component1_aic",
         "boundary_checkpoint": str(boundary.DEFAULT_CHECKPOINT.name),
-        "schema_handoff": "bpdr_studio_handoff/0.2",
+        "schema_handoff": "bpdr_studio_handoff/0.3",
     })
 
 
@@ -223,12 +271,18 @@ async def api_room_check(request: Request) -> JSONResponse:
     room_wav = sdir / "room_check_raw.wav"
 
     if "multipart/form-data" in ctype:
+        too_big = _too_large(request, MAX_ROOM_BYTES)
+        if too_big:
+            return too_big
         form = await request.form()
         up = form.get("file")
         if up is None:
             return _json_err("Missing 'file' upload for room check", 400)
-        room_wav.write_bytes(await up.read())
+        room_bytes = await _read_limited(up, MAX_ROOM_BYTES)
         await up.close()
+        if room_bytes is None:
+            return _json_err("The room check recording is too large.", 413)
+        room_wav.write_bytes(room_bytes)
         try:
             x, _ = E.load_mono(room_wav, max_s=6.0)
         except ValueError:
@@ -277,12 +331,18 @@ async def api_upload_audio(request: Request) -> JSONResponse:
     ctype = request.headers.get("content-type", "")
 
     if "multipart/form-data" in ctype:
+        too_big = _too_large(request, MAX_UPLOAD_BYTES)
+        if too_big:
+            return too_big
         form = await request.form()
         up = form.get("file")
         if up is None:
             return _json_err("Missing audio file", 400)
-        raw_path.write_bytes(await up.read())
+        raw_bytes = await _read_limited(up, MAX_UPLOAD_BYTES)
         await up.close()
+        if raw_bytes is None:
+            return _json_err(f"That file is too large. The limit is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.", 413)
+        raw_path.write_bytes(raw_bytes)
         source_label = getattr(up, "filename", "recording.wav") or "recording.wav"
     else:
         body = await request.json()
@@ -298,12 +358,13 @@ async def api_upload_audio(request: Request) -> JSONResponse:
     try:
         x_full, meta = E.load_mono(raw_path, max_s=None)
     except Exception as exc:
-        sess["upload_error"] = str(exc)
+        message = str(exc) if isinstance(exc, ValueError) else UNREADABLE_AUDIO
+        sess["upload_error"] = message
         sess["source_label"] = source_label
         sess["status"] = "TECHNICAL_FAILURE"
         sess["verdict"] = {
             "status": "TECHNICAL_FAILURE",
-            "reasons": [str(exc)],
+            "reasons": [message],
             "guidance": ["Check microphone or choose a valid non-silent WAV file."],
             "accepted_audio": None,
         }
@@ -311,7 +372,7 @@ async def api_upload_audio(request: Request) -> JSONResponse:
         return JSONResponse({
             "source_label": source_label,
             "technical_failure": True,
-            "error": str(exc),
+            "error": message,
             "input_wav_url": f"/api/sessions/{sid}/files/raw_input.wav",
         })
 
@@ -336,7 +397,109 @@ async def api_upload_audio(request: Request) -> JSONResponse:
     })
 
 
-async def api_analyze(request: Request) -> JSONResponse:
+VALID_STRATEGIES = ("none", "random", "lowest_confidence", "eig")
+VALID_INTENTS = ("unsure", "sung", "hummed")
+VALID_CHOICES = ("optA", "optB", "skip")
+
+
+def _as_int(value: Any, name: str, lo: int, hi: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError(f"'{name}' must be a whole number between {lo} and {hi}.")
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError):
+        raise ValueError(f"'{name}' must be a whole number between {lo} and {hi}.") from None
+    if not lo <= number <= hi:
+        raise ValueError(f"'{name}' must be between {lo} and {hi}.")
+    return number
+
+
+def _parse_analyze_params(body: Any) -> Dict[str, Any]:
+    if not isinstance(body, dict):
+        raise ValueError("Request body must be a JSON object.")
+    intent = str(body.get("intent", "unsure"))
+    if intent not in VALID_INTENTS:
+        raise ValueError(f"'intent' must be one of {', '.join(VALID_INTENTS)}.")
+    strategy = str(body.get("strategy", "eig"))
+    if strategy not in VALID_STRATEGIES:
+        raise ValueError(f"'strategy' must be one of {', '.join(VALID_STRATEGIES)}.")
+    time_range = body.get("time_range")
+    if time_range is not None:
+        if not (isinstance(time_range, (list, tuple)) and len(time_range) == 2
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in time_range)
+                and 0 <= time_range[0] < time_range[1]):
+            raise ValueError("'time_range' must be [start_s, end_s] with 0 <= start < end.")
+        time_range = [float(time_range[0]), float(time_range[1])]
+    return {
+        "intent": intent,
+        "strategy": strategy,
+        "k": _as_int(body.get("k", qe.DEFAULT_K), "k", 0, qe.MAX_K),
+        "auto_trim": bool(body.get("auto_trim", True)),
+        "time_range": time_range,
+    }
+
+
+def _actionable_candidates(cands: List[Dict[str, Any]], span_diag: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Keep a pitch question only if answering "centre" can actually change the audio.
+
+    The research candidate generator also emits pitch questions for spans that are not repair candidates
+    (high multi-view sensitivity only). `span_repair` skips those spans (shift 0), so offering "centre" would
+    promise an edit that never happens. Product rule: ask only what the repair step can act on.
+    Boundary questions are unaffected. (Research evaluation code is untouched.)
+    """
+    spans = {int(s["span_id"]): s for s in span_diag.get("spans", [])}
+    kept = []
+    for c in cands:
+        if c.get("factor") != "pitch":
+            kept.append(c)
+            continue
+        sp = spans.get(int(c.get("span_id", -1)))
+        if sp and sp.get("review_repair_candidate") and abs(float(sp.get("recommended_shift_cents", 0.0))) >= 5.0:
+            c = dict(c)
+            c["recommended_shift_cents"] = round(
+                float(np.clip(float(sp["recommended_shift_cents"]), -35.0, 35.0)), 1
+            )
+            kept.append(c)
+    return kept
+
+
+def _with_clip_urls(sid: str, questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    for q in questions:
+        clips = q["clips"]
+        clips["orig_url"] = f"/api/sessions/{sid}/files/prepared/{clips['orig_file']}"
+        clips["opt_a_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_a_file']}"
+        clips["opt_b_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_b_file']}"
+    return questions
+
+
+INTENT_STATE_LEGEND = {
+    "confirmed_boundary": "The singer answered a split-or-held question for this span.",
+    "confirmed_as_sung": "The singer chose to keep this span as sung.",
+    "confirmed_centred": "The singer asked for this span to be nudged toward the note; see edit_outcome.",
+    "accepted_overall": "The singer said the whole take sounds right; this span was not asked about individually.",
+    "not_asked": "No question was asked about this span. This is NOT a confirmation.",
+    "unresolved": "A question was possible but skipped or not asked.",
+}
+
+# The deployed question set is the research policy plus one product filter (see _actionable_candidates).
+# The simulated evaluation behind /research used the unfiltered set and was not re-run with the filter.
+PRODUCT_FILTER = "actionable_pitch_v1"
+
+TRUST_NOTE = (
+    "Hand-set heuristic from tracker confidence and the answers given. Not calibrated against listeners."
+)
+
+
+async def api_job(request: Request) -> JSONResponse:
+    sid = request.path_params["session_id"]
+    try:
+        sessions.session_path(sid)
+    except ValueError as exc:
+        return _json_err(str(exc), 400)
+    return JSONResponse(sessions.get_job(sid))
+
+
+async def api_analyze(request: Request) -> Response:
     sid = request.path_params["session_id"]
     try:
         sess = sessions.load_session(sid)
@@ -345,8 +508,7 @@ async def api_analyze(request: Request) -> JSONResponse:
     except ValueError as exc:
         return _json_err(str(exc), 400)
 
-    sdir = sessions.session_path(sid)
-    raw_path = sdir / "raw_input.wav"
+    raw_path = sessions.session_path(sid) / "raw_input.wav"
     if not raw_path.is_file():
         return _json_err("Upload or record audio before analyzing.", 400)
 
@@ -354,19 +516,30 @@ async def api_analyze(request: Request) -> JSONResponse:
         body = await request.json()
     except Exception:
         body = {}
+    try:
+        params = _parse_analyze_params(body)
+    except ValueError as exc:
+        return _json_err(str(exc), 422)
 
-    intent = str(body.get("intent", "unsure"))
-    strategy = str(body.get("strategy", "eig"))
-    k = min(qe.MAX_K, max(0, int(body.get("k", qe.DEFAULT_K))))
-    auto_trim = bool(body.get("auto_trim", True))
-    time_range = body.get("time_range")
+    # CPU-bound work runs in a worker thread so the server keeps answering other requests.
+    return await anyio.to_thread.run_sync(_analyze_job, sid, sess, params)
 
-    if not sessions.acquire_job_lock(timeout_s=0.1):
-        return _json_err("Another analysis job is currently running on this machine. Please wait a moment.", 409)
+
+def _analyze_job(sid: str, sess: Dict[str, Any], params: Dict[str, Any]) -> Response:
+    sdir = sessions.session_path(sid)
+    raw_path = sdir / "raw_input.wav"
+    intent, strategy, k = params["intent"], params["strategy"], params["k"]
+    auto_trim, time_range = params["auto_trim"], params["time_range"]
+
+    sessions.set_job(sid, state="queued", stage="Waiting for a free analysis slot", progress=0)
+    if not sessions.wait_for_job_slot(timeout_s=180.0):
+        sessions.set_job(sid, state="error", stage="The server is busy. Please try again.", progress=0)
+        return _json_err("The server is busy right now. Please try again in a moment.", 503)
 
     job_id = uuid.uuid4().hex[:12]
     t_start = time.perf_counter()
     try:
+        sessions.set_job(sid, state="running", stage="Checking recording quality and tracking pitch", progress=10)
         room_noise = None
         room_noise_path = sdir / "room_noise.wav"
         if room_noise_path.is_file():
@@ -385,9 +558,11 @@ async def api_analyze(request: Request) -> JSONResponse:
             with_boundary_hints=True,
         )
 
+        sessions.set_job(sid, state="running", stage="Finding moments that might be unclear", progress=60)
         status = res["status"]
         verdict: Dict[str, Any] = {
             "status": status,
+            "analysis_status": status,
             "reasons": res.get("reasons", []),
             "guidance": res.get("guidance", []),
             "advisories": res.get("advisories", []),
@@ -400,7 +575,8 @@ async def api_analyze(request: Request) -> JSONResponse:
 
         if status in ("ACCEPT_UNCHANGED", "ACCEPT_PREPARED"):
             prep_wav = Path(res["accepted_audio"])
-            sidecar_data = json.loads(Path(res["sidecar"]).read_text(encoding="utf-8"))
+            sidecar_data = _scrub_paths(json.loads(Path(res["sidecar"]).read_text(encoding="utf-8")))
+            Path(res["sidecar"]).write_text(json.dumps(sidecar_data, indent=2), encoding="utf-8")
             x_prep, _ = sf.read(prep_wav, dtype="float32", always_2d=True)
             x_mono = x_prep.mean(axis=1)
             dur = float(res["duration_s"])
@@ -424,14 +600,12 @@ async def api_analyze(request: Request) -> JSONResponse:
                 span_diagnostics=span_diag,
                 duration_s=dur,
             )
+            cands = _actionable_candidates(cands, span_diag)
             cands = qe.calibrate_candidate_probabilities(cands)
             selected_qs = qe.select_questions(cands, k=k, max_k=qe.MAX_K, strategy=strategy)
+            sessions.set_job(sid, state="running", stage="Preparing short listening clips", progress=80)
             selected_qs = qe.render_question_audio_clips(selected_qs, x_mono, out_dir, sr=E.SR)
-            for q in selected_qs:
-                clips = q["clips"]
-                q["clips"]["orig_url"] = f"/api/sessions/{sid}/files/prepared/{clips['orig_file']}"
-                q["clips"]["opt_a_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_a_file']}"
-                q["clips"]["opt_b_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_b_file']}"
+            _with_clip_urls(sid, selected_qs)
 
             intent_map, trust_curve = qe.compute_intent_and_trust(
                 span_diagnostics=span_diag,
@@ -439,6 +613,8 @@ async def api_analyze(request: Request) -> JSONResponse:
                 answers_by_qid={},
                 duration_s=dur,
             )
+
+            trust_curve.update({"calibrated": False, "basis": TRUST_NOTE})
 
             # Copy initial prepared.wav -> accepted.wav (updated if user confirms repairs in Screen 7)
             accepted_wav = out_dir / "accepted.wav"
@@ -473,11 +649,13 @@ async def api_analyze(request: Request) -> JSONResponse:
                 "strategy": strategy,
                 "k": k,
                 "policy_hash": qe.policy_hash(),
+                "product_filter": PRODUCT_FILTER,
                 "all_candidates": cands,
                 "questions": selected_qs,
                 "intent_map": intent_map,
                 "trust_curve": trust_curve,
-                "user_answers": {"strategy": strategy, "policy_hash": qe.policy_hash(), "answers": []},
+                "user_answers": {"strategy": strategy, "policy_hash": qe.policy_hash(),
+                                 "product_filter": PRODUCT_FILTER, "answers": []},
                 "centred_span_ids": [],
                 "repairs": None,
             }
@@ -488,9 +666,12 @@ async def api_analyze(request: Request) -> JSONResponse:
         sess["verdict"] = verdict
         sess["job"] = {"job_id": job_id, "state": "complete", "step": "done", "progress": 100, "elapsed_s": elapsed_s}
         sessions.save_session(sid, sess)
-        return JSONResponse({"job_id": job_id, "status": status, "elapsed_s": elapsed_s, "verdict": verdict})
-    except Exception as exc:
-        return _json_err(f"Analysis failed: {type(exc).__name__}: {exc}", 500)
+        sessions.set_job(sid, state="done", stage="Done", progress=100)
+        return JSONResponse({"job_id": job_id, "status": status, "elapsed_s": elapsed_s, "verdict": _scrub_paths(verdict)})
+    except Exception:
+        traceback.print_exc()   # details stay in the server log, not in the browser
+        sessions.set_job(sid, state="error", stage="Analysis failed", progress=0)
+        return _json_err("Analysis failed on this recording. Please try another take.", 500)
     finally:
         sessions.release_job_lock()
 
@@ -505,7 +686,19 @@ async def api_get_verdict(request: Request) -> JSONResponse:
         return _json_err(str(exc), 400)
     if "verdict" not in sess:
         return _json_err("Analysis has not been run yet", 400)
-    return JSONResponse(sess["verdict"])
+    return JSONResponse(_scrub_paths(sess["verdict"]))
+
+
+def _regenerate_questions(sid: str, sess: Dict[str, Any], aic: Dict[str, Any], strategy: str, k: int) -> None:
+    selected = qe.select_questions(aic["all_candidates"], k=k, max_k=qe.MAX_K, strategy=strategy)
+    out_dir = sessions.session_path(sid) / "prepared"
+    x_prep, _ = sf.read(out_dir / "prepared.wav", dtype="float32", always_2d=True)
+    selected = qe.render_question_audio_clips(selected, x_prep.mean(axis=1), out_dir, sr=E.SR)
+    _with_clip_urls(sid, selected)
+    aic["strategy"] = strategy
+    aic["k"] = k
+    aic["questions"] = selected
+    sessions.save_session(sid, sess)
 
 
 async def api_get_questions(request: Request) -> JSONResponse:
@@ -522,21 +715,14 @@ async def api_get_questions(request: Request) -> JSONResponse:
         return _json_err("No clarification questions available for this session status", 400)
 
     strategy = request.query_params.get("strategy", aic.get("strategy", "eig"))
-    k = min(qe.MAX_K, max(0, int(request.query_params.get("k", aic.get("k", qe.DEFAULT_K)))))
+    if strategy not in VALID_STRATEGIES:
+        return _json_err(f"'strategy' must be one of {', '.join(VALID_STRATEGIES)}.", 422)
+    try:
+        k = _as_int(request.query_params.get("k", aic.get("k", qe.DEFAULT_K)), "k", 0, qe.MAX_K)
+    except ValueError as exc:
+        return _json_err(str(exc), 422)
     if strategy != aic.get("strategy") or k != aic.get("k"):
-        selected = qe.select_questions(aic["all_candidates"], k=k, max_k=qe.MAX_K, strategy=strategy)
-        out_dir = sessions.session_path(sid) / "prepared"
-        x_prep, _ = sf.read(out_dir / "prepared.wav", dtype="float32", always_2d=True)
-        selected = qe.render_question_audio_clips(selected, x_prep.mean(axis=1), out_dir, sr=E.SR)
-        for q in selected:
-            clips = q["clips"]
-            q["clips"]["orig_url"] = f"/api/sessions/{sid}/files/prepared/{clips['orig_file']}"
-            q["clips"]["opt_a_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_a_file']}"
-            q["clips"]["opt_b_url"] = f"/api/sessions/{sid}/files/prepared/{clips['opt_b_file']}"
-        aic["strategy"] = strategy
-        aic["k"] = k
-        aic["questions"] = selected
-        sessions.save_session(sid, sess)
+        await anyio.to_thread.run_sync(_regenerate_questions, sid, sess, aic, strategy, k)
 
     return JSONResponse({
         "strategy": aic["strategy"],
@@ -562,23 +748,48 @@ async def api_submit_answers(request: Request) -> JSONResponse:
     if not aic or not verdict:
         return _json_err("Session is not ready for clarification answers", 400)
 
-    body = await request.json()
-    confirmed_as_heard = bool(body.get("confirmed_as_heard", False))
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_err("Request body must be valid JSON.", 422)
+    if not isinstance(body, dict):
+        return _json_err("Request body must be a JSON object.", 422)
+    confirmed_as_heard = body.get("confirmed_as_heard", False)
     answers = body.get("answers", [])
+    if not isinstance(confirmed_as_heard, bool) or not isinstance(answers, list):
+        return _json_err("'confirmed_as_heard' must be true/false and 'answers' must be a list.", 422)
+
+    # Only answers to questions this server issued, with known choices, once each. Timestamps are server-side.
+    issued = {q["qid"] for q in aic.get("questions", [])}
+    seen: set = set()
+    clean_answers: List[Dict[str, Any]] = []
+    for a in answers:
+        if not isinstance(a, dict) or a.get("qid") not in issued:
+            return _json_err("An answer refers to a question that was not asked in this session.", 422)
+        if a.get("choice") not in VALID_CHOICES:
+            return _json_err(f"Each choice must be one of {', '.join(VALID_CHOICES)}.", 422)
+        if a["qid"] in seen:
+            return _json_err("Each question can be answered only once.", 422)
+        seen.add(a["qid"])
+        clean_answers.append({
+            "qid": a["qid"],
+            "choice": a["choice"],
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        })
+    answers = clean_answers
     out_dir = sessions.session_path(sid) / "prepared"
 
-    if confirmed_as_heard:
-        confirmation.record_confirmation(out_dir, confirmed=True, notes_version="after_fasttnet_boundary_hints")
-        # Mark all spans confirmed as sung/heard
+    if confirmed_as_heard and not answers:
+        confirmation.record_confirmation(out_dir, confirmed=True, notes_version="after_boundary_hints")
+        # The singer said the whole take sounds right. Record that as an overall acceptance, not as a
+        # per-span confirmation: spans never asked about stay distinguishable downstream.
         for row in aic["intent_map"]:
-            if row["state"] == "unresolved":
-                row["state"] = "confirmed_as_sung"
-                row["span_trust"] = 0.92
-        aic["trust_curve"]["trust"] = [round(max(0.88, float(v)), 3) for v in aic["trust_curve"]["trust"]]
-        aic["trust_curve"]["mean_trust"] = round(float(np.mean(aic["trust_curve"]["trust"])), 3)
+            if row["state"] in ("unresolved", "not_asked"):
+                row["state"] = "accepted_overall"
         aic["user_answers"] = {
             "strategy": aic["strategy"],
             "policy_hash": aic["policy_hash"],
+            "product_filter": PRODUCT_FILTER,
             "confirmed_as_heard": True,
             "answers": [],
         }
@@ -599,16 +810,18 @@ async def api_submit_answers(request: Request) -> JSONResponse:
         duration_s=float(verdict["duration_s"]),
         strategy=aic["strategy"],
     )
+    applied["trust_curve"].update({"calibrated": False, "basis": TRUST_NOTE})
     aic["intent_map"] = applied["intent_map"]
     aic["trust_curve"] = applied["trust_curve"]
     aic["user_answers"] = applied["user_answers"]
+    aic["user_answers"]["product_filter"] = PRODUCT_FILTER
     aic["centred_span_ids"] = applied["centred_span_ids"]
     aic["confirmed_boundaries"] = applied["confirmed_boundaries"]
 
     confirmation.record_confirmation(
         out_dir,
         confirmed=not applied["needs_repair_review"],
-        notes_version="after_fasttnet_boundary_hints",
+        notes_version="after_boundary_hints",
         user_comment="Clarified via Active Intent Confirmation",
     )
     sessions.save_session(sid, sess)
@@ -641,11 +854,36 @@ async def api_repair(request: Request) -> JSONResponse:
     except Exception:
         body = {}
 
+    if not isinstance(body, dict):
+        return _json_err("Request body must be a JSON object.", 422)
     approved_ids = body.get("approved_span_ids")
     if approved_ids is None:
         approved_ids = aic.get("centred_span_ids", [])
-    approved_ids = [int(i) for i in approved_ids]
+    if not isinstance(approved_ids, list):
+        return _json_err("'approved_span_ids' must be a list of span numbers.", 422)
+    known_spans = {int(s["span_id"]) for s in verdict["span_diagnostics"].get("spans", [])}
+    try:
+        approved_ids = [_as_int(i, "approved_span_ids", 0, 10_000) for i in approved_ids]
+    except ValueError as exc:
+        return _json_err(str(exc), 422)
+    if any(i not in known_spans for i in approved_ids):
+        return _json_err("'approved_span_ids' contains a span that does not exist in this recording.", 422)
 
+    return await anyio.to_thread.run_sync(_repair_locked, sid, sess, approved_ids)
+
+
+def _repair_locked(sid: str, sess: Dict[str, Any], approved_ids: List[int]) -> Response:
+    if not sessions.wait_for_job_slot(timeout_s=180.0):
+        return _json_err("The server is busy right now. Please try again in a moment.", 503)
+    try:
+        return _repair_inner(sid, sess, approved_ids)
+    finally:
+        sessions.release_job_lock()
+
+
+def _repair_inner(sid: str, sess: Dict[str, Any], approved_ids: List[int]) -> Response:
+    aic = sess["aic"]
+    verdict = sess["verdict"]
     out_dir = sessions.session_path(sid) / "prepared"
     prep_wav = out_dir / "prepared.wav"
     accepted_wav = out_dir / "accepted.wav"
@@ -669,12 +907,17 @@ async def api_repair(request: Request) -> JSONResponse:
         max_shift_cents=35.0,
     )
 
+    # The delivered status must always describe the delivered audio: edits applied -> ACCEPT_PREPARED,
+    # none (all reverted, rolled back or never requested) -> the status from the original analysis.
+    base_status = verdict.get("analysis_status", verdict["status"])
     if rep["applied_count"] > 0:
         sf.write(accepted_wav, rep["audio"], E.SR, subtype="PCM_24")
-        sess["status"] = "ACCEPT_PREPARED"
-        verdict["status"] = "ACCEPT_PREPARED"
+        new_status = "ACCEPT_PREPARED"
     else:
         shutil.copy2(prep_wav, accepted_wav)
+        new_status = base_status
+    sess["status"] = new_status
+    verdict["status"] = new_status
 
     sha_val = _sha256_file(accepted_wav)
     verdict["accepted_audio"] = str(accepted_wav)
@@ -697,13 +940,33 @@ async def api_repair(request: Request) -> JSONResponse:
             "after_url": f"/api/sessions/{sid}/files/prepared/{a_name}",
         })
 
+    # Keep earlier rollbacks visible: a second call only re-sends what the singer kept.
+    previous = aic.get("repairs") or {}
+    carried =[e for e in previous.get("edits", []) if not e.get("verified")
+               and int(e["span_id"]) not in {int(x["span_id"]) for x in edits_out}]
+    edits_out = edits_out + carried
     repair_summary = {
         "repair_status": rep["status"],
         "applied_count": rep["applied_count"],
         "rolled_back_count": rep["rolled_back_count"],
         "edits": edits_out,
         "accepted_sha256": sha_val,
+        "delivered_status": new_status,
     }
+    # Record what actually happened to each span the singer asked to centre (traceability).
+    applied_ids = {int(e["span_id"]) for e in rep.get("edits", []) if e.get("verified")}
+    previous = aic.get("repairs") or {}
+    rolled_before = {int(e["span_id"]) for e in previous.get("edits", []) if not e.get("verified")}
+    rolled_now = {int(e["span_id"]) for e in rep.get("edits", []) if not e.get("verified")}
+    for row in aic.get("intent_map", []):
+        if row.get("state") == "confirmed_centred":
+            span_id = int(row["span_id"])
+            if span_id in applied_ids:
+                row["edit_outcome"] = "applied"
+            elif span_id in rolled_now or span_id in rolled_before:
+                row["edit_outcome"] = "rolled_back_by_check"
+            else:
+                row["edit_outcome"] = "reverted_by_singer"
     aic["repairs"] = repair_summary
     sessions.save_session(sid, sess)
     return JSONResponse(repair_summary)
@@ -725,7 +988,7 @@ async def api_handoff(request: Request) -> JSONResponse:
     status = verdict["status"]
     if status in ("RERECORD_REQUIRED", "TECHNICAL_FAILURE"):
         return JSONResponse({
-            "schema": "bpdr_studio_handoff/0.2",
+            "schema": "bpdr_studio_handoff/0.3",
             "session_id": sid,
             "status": status,
             "accepted_audio": None,
@@ -746,7 +1009,7 @@ async def api_handoff(request: Request) -> JSONResponse:
     aic = sess.get("aic", {})
 
     # Update sidecar with v0.2 AIC fields (marked proposal where teammate adoption is needed)
-    sidecar["schema"] = "bpdr_studio_handoff/0.2"
+    sidecar["schema"] = "bpdr_studio_handoff/0.3"
     sidecar["intent_map"] = {
         "status_tag": "proposal",
         "adoption_note": "Vishwa adopts confirmed_boundary as a segmentation constraint.",
@@ -755,11 +1018,12 @@ async def api_handoff(request: Request) -> JSONResponse:
     sidecar["trust_curve"] = aic.get("trust_curve", {"status_tag": "proposal", "times_s": [], "trust": []})
     sidecar["user_answers"] = aic.get("user_answers")
     sidecar["repairs"] = aic.get("repairs")
+    sidecar = _scrub_paths(sidecar)
     sidecar_path.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
 
     sha_val = _sha256_file(accepted_wav)
-    return JSONResponse({
-        "schema": "bpdr_studio_handoff/0.2",
+    return JSONResponse(_scrub_paths({
+        "schema": "bpdr_studio_handoff/0.3",
         "session_id": sid,
         "status": status,
         "accepted_audio": str(accepted_wav),
@@ -771,13 +1035,20 @@ async def api_handoff(request: Request) -> JSONResponse:
         "trust_curve": sidecar["trust_curve"],
         "user_answers": sidecar["user_answers"],
         "repairs": aic.get("repairs"),
+        "state_legend": INTENT_STATE_LEGEND,
+        "question_policy": {
+            "engine_policy_hash": qe.policy_hash(),
+            "product_filter": PRODUCT_FILTER,
+            "evaluated_with_product_filter": False,
+            "note": "The simulated evaluation used the unfiltered question set and has not been re-run with the product filter.",
+        },
         "downstream_contracts": [
             {"owner": "Vishwa (Melody Understanding)", "consumes": "accepted.wav + sidecar.json + confirmed_boundary", "status": "proposal (needs Vishwa adoption for sidecar/constraints)"},
             {"owner": "Pasan (Chord Planning)", "consumes": "notes + beat grid + optional trust_curve", "status": "proposal (needs Pasan decision on trust_curve)"},
             {"owner": "Rahul (Chord Refinement)", "consumes": "melody + planned chords", "status": "unchanged"},
         ],
         "sidecar": sidecar,
-    })
+    }))
 
 
 async def api_speech_preview(request: Request) -> JSONResponse:
@@ -794,12 +1065,22 @@ async def api_speech_preview(request: Request) -> JSONResponse:
     if not raw_path.is_file():
         return _json_err("Audio not uploaded", 400)
 
-    x, _ = E.load_mono(raw_path, max_s=E.MAX_SECONDS)
-    trk = E.pesto_track(E.normalize(x))
-    m = speech.speech_to_melody(x, trk, tonic_pc=0, scale="major", bpm=100)
-    wav = synth.render_notes(m["notes"], len(x) / E.SR, sr=E.SR)
-    out_wav = sdir / "speech_melody_preview.wav"
-    sf.write(out_wav, wav, E.SR, subtype="PCM_16")
+    def _render() -> Optional[Dict[str, Any]]:
+        if not sessions.wait_for_job_slot(timeout_s=180.0):
+            return None
+        try:
+            x, _ = E.load_mono(raw_path, max_s=E.MAX_SECONDS)
+            trk = E.pesto_track(E.normalize(x))
+            m = speech.speech_to_melody(x, trk, tonic_pc=0, scale="major", bpm=100)
+            wav = synth.render_notes(m["notes"], len(x) / E.SR, sr=E.SR)
+            sf.write(sdir / "speech_melody_preview.wav", wav, E.SR, subtype="PCM_16")
+            return m
+        finally:
+            sessions.release_job_lock()
+
+    m = await anyio.to_thread.run_sync(_render)
+    if m is None:
+        return _json_err("The server is busy right now. Please try again in a moment.", 503)
     return JSONResponse({
         "outside_research_claim": True,
         "note": "Creative speech-to-melody preview only (explicitly outside the Component 1 research claim).",
@@ -825,7 +1106,7 @@ async def api_session_file(request: Request) -> Response:
     except ValueError as exc:
         return _json_err(str(exc), 400)
     target = (sdir / rel).resolve()
-    if not target.is_relative_to(sdir):
+    if not target.is_relative_to(sdir) or not SERVABLE_FILE.fullmatch(rel.replace("\\", "/")):
         return _json_err("Forbidden path", 403)
     return _file_range_response(request, target)
 
@@ -894,6 +1175,7 @@ routes = [
     Route("/api/sessions/{session_id}/room", api_room_check, methods=["POST"]),
     Route("/api/sessions/{session_id}/audio", api_upload_audio, methods=["POST"]),
     Route("/api/sessions/{session_id}/analyze", api_analyze, methods=["POST"]),
+    Route("/api/sessions/{session_id}/job", api_job),
     Route("/api/sessions/{session_id}/verdict", api_get_verdict),
     Route("/api/sessions/{session_id}/questions", api_get_questions),
     Route("/api/sessions/{session_id}/answers", api_submit_answers, methods=["POST"]),
@@ -906,7 +1188,66 @@ routes = [
     Mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static"),
 ]
 
-app = Starlette(routes=routes)
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
+class SecurityHeadersMiddleware:
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                present = {k.lower() for k, _ in headers}
+                for name, value in SECURITY_HEADERS.items():
+                    if name.lower().encode() not in present:
+                        headers.append((name.lower().encode(), value.encode()))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+PURGE_INTERVAL_S = 15 * 60
+
+
+async def _purge_loop() -> None:
+    """Delete expired recordings on a timer, so an idle server still honours the 24 h rule."""
+    while True:
+        try:
+            await anyio.to_thread.run_sync(
+                retention.purge_expired, sessions.SESSIONS_DIR, retention.RETENTION_HOURS
+            )
+        except Exception:
+            pass
+        await asyncio.sleep(PURGE_INTERVAL_S)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: Starlette):
+    task = asyncio.create_task(_purge_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+app = Starlette(routes=routes, lifespan=lifespan)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def main() -> None:

@@ -7,6 +7,7 @@ and immediate user deletion safely.
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,6 +67,7 @@ def save_session(session_id: str, data: Dict[str, Any]) -> None:
 
 def delete_session(session_id: str) -> int:
     sdir = session_path(session_id)
+    clear_job(session_id)
     if not sdir.exists():
         return 0
     return retention.delete_sessions(SESSIONS_DIR, [sdir])
@@ -78,3 +80,40 @@ def acquire_job_lock(timeout_s: float = 0.05) -> bool:
 def release_job_lock() -> None:
     if _JOB_LOCK.locked():
         _JOB_LOCK.release()
+
+
+# In-memory job progress (not written to disk: the browser polls it while a job runs).
+_JOBS: Dict[str, Dict[str, Any]] = {}
+_JOBS_GUARD = threading.Lock()
+_WAITING = 0
+
+
+def set_job(session_id: str, **fields: Any) -> None:
+    with _JOBS_GUARD:
+        job = _JOBS.setdefault(session_id, {})
+        job.update(fields)
+        job["updated"] = time.time()
+
+
+def get_job(session_id: str) -> Dict[str, Any]:
+    with _JOBS_GUARD:
+        job = dict(_JOBS.get(session_id, {"state": "idle", "stage": "", "progress": 0}))
+        job["queue_ahead"] = _WAITING if job.get("state") == "queued" else 0
+        return job
+
+
+def clear_job(session_id: str) -> None:
+    with _JOBS_GUARD:
+        _JOBS.pop(session_id, None)
+
+
+def wait_for_job_slot(timeout_s: float = 180.0) -> bool:
+    """Block (in a worker thread) until the single heavy-job slot is free. Returns False on timeout."""
+    global _WAITING
+    with _JOBS_GUARD:
+        _WAITING += 1
+    try:
+        return _JOB_LOCK.acquire(timeout=timeout_s)
+    finally:
+        with _JOBS_GUARD:
+            _WAITING -= 1

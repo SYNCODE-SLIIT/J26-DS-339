@@ -255,12 +255,12 @@ def extract_ambiguity_candidates(
             "vibrato_std_cents": round(float(sp.get("vibrato_std_cents", 0.0)), 1),
             "mean_confidence": round(float(sp.get("mean_confidence", 0.8)), 3),
             "question_text": (
-                f"From {sp['start_s']:.2f}–{sp['end_s']:.2f} s ({note_name}), pitch sits "
+                f"From {sp['start_s']:.2f}–{sp['end_s']:.2f} s, the pitch sits "
                 f"{abs(dev):.0f} c {direction} (BPDR multi-view sensitivity {bpdr_sens:.1f} c). "
-                f"Keep your inflection or apply BPDR centring on {note_name}?"
+                f"Keep your inflection or nudge it toward the nearest note?"
             ),
             "option_a": {"id": "as_sung", "label": "Keep as sung (preserve inflection)", "action": "preserve"},
-            "option_b": {"id": "centred", "label": f"Centre on {note_name} ({rec:+.0f} c)", "action": "centre"},
+            "option_b": {"id": "centred", "label": f"Nudge toward the nearest note ({rec:+.0f} c)", "action": "centre"},
         })
 
     return candidates
@@ -504,8 +504,10 @@ def compute_intent_and_trust(
         linked = cand_by_span.get(sid, [])
         p_split = 0.5
         p_merge = 0.5
-        p_inflection = 0.85 if not sp.get("review_repair_candidate") else 0.5
-        state = "confirmed_as_sung" if not sp.get("review_repair_candidate") else "unresolved"
+        # Never-asked spans carry no numeric prior (a made-up 0.85 read like evidence); None = unknown.
+        p_inflection = None if not sp.get("review_repair_candidate") else 0.5
+        # "not_asked": the singer was never asked about this span. It must not read as a confirmation.
+        state = "not_asked" if not sp.get("review_repair_candidate") else "unresolved"
 
         for c in linked:
             ans = answers_by_qid.get(c["qid"])
@@ -546,7 +548,7 @@ def compute_intent_and_trust(
             "note_name": sp.get("note_name", ""),
             "p_split": round(p_split, 4),
             "p_merge": round(p_merge, 4),
-            "p_inflection": round(p_inflection, 4),
+            "p_inflection": None if p_inflection is None else round(p_inflection, 4),
             "state": state,
             "span_trust": round(trust_span, 3),
             "status_tag": "proposal",

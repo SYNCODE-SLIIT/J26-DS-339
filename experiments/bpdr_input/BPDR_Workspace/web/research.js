@@ -52,7 +52,7 @@ async function init() {
   const res = await fetch("/api/research/summary");
   const data = await res.json();
 
-  // Section 0: Core 4-View BPDR Disentangled Benchmark (vs BERT-APC split/merge limitation)
+  // Section 0: four-view boundary benchmark (original BPDR hypothesis; honest negative)
   if (data.bpdr_4view_benchmark && data.bpdr_4view_benchmark.summary_by_arm) {
     const sum = data.bpdr_4view_benchmark.summary_by_arm;
     const rows = Object.entries(sum).map(([arm, m]) => `

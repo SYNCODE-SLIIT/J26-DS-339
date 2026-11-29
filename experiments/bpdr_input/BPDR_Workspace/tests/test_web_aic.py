@@ -9,7 +9,7 @@ import soundfile as sf
 from starlette.testclient import TestClient
 
 from bpdr_input.studio import evidence as E, question_engine as qe
-from bpdr_input.web.app import app
+from bpdr_input.web.app import app, WORKSPACE
 from bpdr_input.web import sessions
 
 
@@ -90,7 +90,9 @@ class WebServiceContractTests(unittest.TestCase):
     def test_pages_and_research_claims_guard(self):
         r_home = self.client.get("/")
         self.assertEqual(r_home.status_code, 200)
-        self.assertIn("Active Intent Confirmation", r_home.text)
+        self.assertIn("Vocal check", r_home.text)
+        self.assertNotIn("Disentangled", r_home.text)
+        self.assertNotIn("Disentangled", self.client.get("/research").text)
 
         r_res = self.client.get("/research")
         self.assertEqual(r_res.status_code, 200)
@@ -129,10 +131,12 @@ class WebServiceContractTests(unittest.TestCase):
         r_hf = self.client.get(f"/api/sessions/{sid}/handoff")
         self.assertEqual(r_hf.status_code, 200)
         hf = r_hf.json()
-        self.assertEqual(hf["schema"], "bpdr_studio_handoff/0.2")
+        self.assertEqual(hf["schema"], "bpdr_studio_handoff/0.3")
         self.assertIsNotNone(hf["accepted_audio"])
+        # The API shows workspace-relative paths only (no machine folder names reach the browser).
+        self.assertFalse(Path(hf["accepted_audio"]).is_absolute())
         self.assertEqual(
-            hashlib.sha256(Path(hf["accepted_audio"]).read_bytes()).hexdigest(),
+            hashlib.sha256((WORKSPACE / hf["accepted_audio"]).read_bytes()).hexdigest(),
             hf["accepted_sha256"],
         )
         self.assertEqual(hf["intent_map"]["status_tag"], "proposal")

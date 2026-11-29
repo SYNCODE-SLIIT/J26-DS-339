@@ -3,235 +3,222 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Component 1 — Active Intent Confirmation &amp; Vocal Preparation</title>
+  <meta name="color-scheme" content="dark light">
+  <title>Vocal check · Harmony Lab</title>
+  <meta name="description" content="Record or upload a short vocal phrase. We check the recording and confirm what you meant before harmony is added.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%231f7a46%27/%3E%3Cpath d=%27M5 17c3-8 5 8 8 0s5 8 8 0 4 4 6-2%27 stroke=%27white%27 stroke-width=%272.4%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
-  <header class="topbar">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="app-header">
     <div class="brand">
-      <span class="brand-badge">J26-DS-339 · C1</span>
-      <span>Vocal Input Preparation &amp; Active Intent Confirmation</span>
+      <span class="brand-mark" aria-hidden="true">h∿</span>
+      <span class="brand-name">harmony<span class="brand-light">lab</span></span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-page">Vocal check</span>
     </div>
-    <nav class="top-links" aria-label="Primary navigation">
-      <span id="session-pill" class="mono small muted">No active session</span>
-      <a href="/research">Panel Research View ↗</a>
+    <nav class="header-actions" aria-label="Page actions">
+      <button id="btn-delete-header" class="btn btn-quiet" type="button" hidden>Delete my recording</button>
+      <a class="link-quiet" href="/research">For examiners</a>
     </nav>
   </header>
 
-  <main class="shell">
-    <nav class="stepper" aria-label="Progress steps">
-      <div class="step-pill active" data-step="1">1. Welcome</div>
-      <div class="step-pill" data-step="2">2. Room</div>
-      <div class="step-pill" data-step="3">3. Record</div>
-      <div class="step-pill" data-step="4">4. Verdict</div>
-      <div class="step-pill" data-step="5">5. Hear-back</div>
-      <div class="step-pill" data-step="6">6. Clarify</div>
-      <div class="step-pill" data-step="7">7. Review</div>
-      <div class="step-pill" data-step="8">8. Hand-off</div>
-    </nav>
+  <main id="main" class="shell">
+    <ol class="steps" id="steps" aria-label="Progress">
+      <li data-step="1" aria-current="step"><span class="step-num">1</span><span class="step-label">Sing</span></li>
+      <li data-step="2"><span class="step-num">2</span><span class="step-label">Check</span></li>
+      <li data-step="3"><span class="step-num">3</span><span class="step-label">Is this your tune?</span></li>
+      <li data-step="4"><span class="step-num">4</span><span class="step-label">Ready</span></li>
+    </ol>
 
-    <!-- Screen 1: Welcome & Privacy -->
-    <section id="screen-1" class="card" aria-labelledby="s1-title">
-      <div class="eyebrow">Step 1 of 8 · Welcome &amp; Privacy</div>
-      <h1 id="s1-title">Prepare your vocal melody before harmonization.</h1>
-      <p class="muted">
-        We check recording quality, extract pitch evidence, and ask a few quick A/B listening questions
-        so downstream models know what you meant rather than guessing.
-      </p>
-      <div class="rule-list">
-        <div class="rule-box">
-          <strong>One voice only</strong>
-          <span class="small muted">Sing or hum a single unaccompanied melody. No backing track or second voice.</span>
-        </div>
-        <div class="rule-box">
-          <strong>Up to 20 seconds</strong>
-          <span class="small muted">Longer recordings can be trimmed to their best 20 s phrase after your confirmation.</span>
-        </div>
-        <div class="rule-box">
-          <strong>24-hour deletion rule</strong>
-          <span class="small muted">Audio stays on this local machine, expires automatically after 24 hours, and can be deleted immediately at any time.</span>
-        </div>
-      </div>
-      <label class="btn-row" style="cursor:pointer;">
-        <input type="checkbox" id="consent-check">
-        <span>I understand the one-voice, 20 s scope and the 24-hour local retention rule.</span>
-      </label>
-      <div class="btn-row">
-        <button id="btn-start-session" class="btn btn-primary" disabled>Start session →</button>
-      </div>
-    </section>
+    <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="banner" class="banner" role="alert" hidden></div>
 
-    <!-- Screen 2: Room Check -->
-    <section id="screen-2" class="card" hidden aria-labelledby="s2-title">
-      <div class="eyebrow">Step 2 of 8 · Room Check (Optional, 3 s)</div>
-      <h2 id="s2-title">Measure background room noise.</h2>
-      <p class="muted">
-        Stay silent for 3 seconds. This checks for hum or fan noise and supplies a voice-free noise reference.
-      </p>
-      <div class="btn-row">
-        <button id="btn-room-record" class="btn btn-primary">Record 3 s silence</button>
-        <button id="btn-room-skip" class="btn">Skip room check →</button>
-      </div>
-      <div id="room-result" class="notice" hidden role="status"></div>
-      <div class="btn-row" id="room-next-row" hidden>
-        <button id="btn-room-next" class="btn btn-primary">Continue to recording →</button>
-      </div>
-    </section>
+    <!-- ============ Step 1: Sing ============ -->
+    <section id="step-1" class="panel" aria-labelledby="h-1">
+      <h1 id="h-1" tabindex="-1">Sing or hum a short phrase</h1>
+      <p class="lead">One voice, up to 20 seconds, no backing track. We will check the recording and ask a few quick questions if something is unclear.</p>
 
-    <!-- Screen 3: Record or Upload -->
-    <section id="screen-3" class="card" hidden aria-labelledby="s3-title">
-      <div class="eyebrow">Step 3 of 8 · Record or Upload</div>
-      <h2 id="s3-title">Record or upload your sung/hummed phrase.</h2>
-      <p class="muted">
-        Microphone capture disables browser echo cancellation, noise suppression, and auto-gain so pitch evidence is preserved.
-      </p>
+      <div id="capture-area">
+        <label class="consent">
+          <input type="checkbox" id="consent">
+          <span>I understand how my recording is handled.</span>
+        </label>
+        <details class="more">
+          <summary>How is my recording handled?</summary>
+          <ul>
+            <li>It is stored only on the computer running this demo, in a private folder.</li>
+            <li>It is deleted automatically after 24 hours, or immediately when you press <strong>Delete my recording</strong>.</li>
+            <li>It is not shared, and this demo does not collect your name or account.</li>
+            <li>Sessions in this research prototype are for development and demonstration. They are not research evidence.</li>
+          </ul>
+        </details>
 
-      <div class="btn-row">
-        <button id="btn-mic-toggle" class="btn btn-record" aria-pressed="false">● Start Recording (max 20 s)</button>
-        <span id="rec-timer" class="mono">0.0 s / 20.0 s</span>
-      </div>
-
-      <div class="meter-wrap">
-        <div style="display:flex; justify-content:space-between; font-size:13px;">
-          <span>Input level: <strong id="meter-label">Idle</strong></span>
-          <span id="clip-flag" class="mono small muted">No clipping</span>
-        </div>
-        <div class="meter-bar-bg"><div id="meter-fill" class="meter-bar-fill"></div></div>
-      </div>
-
-      <div class="rule-list">
-        <div class="rule-box">
-          <strong>Upload WAV file</strong>
-          <input id="file-upload" type="file" accept=".wav,audio/wav" aria-label="Upload WAV file" style="margin-top:8px; width:100%;">
-        </div>
-        <div class="rule-box">
-          <strong>Or load a built-in example</strong>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <select id="example-select" aria-label="Choose example recording" style="flex:1; background:#101918; color:var(--ink); border:1px solid var(--stroke); border-radius:6px; padding:6px;"></select>
-            <button id="btn-load-example" class="btn">Load</button>
+        <div class="recorder" id="recorder">
+          <button id="btn-record" class="record-btn" type="button" aria-pressed="false" disabled>
+            <span class="record-dot" aria-hidden="true"></span>
+            <span id="record-label">Start recording</span>
+          </button>
+          <div class="recorder-side">
+            <div class="timer" id="rec-timer" aria-live="off">0:00 <span class="muted">/ 0:20</span></div>
+            <div class="meter" id="meter" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="meter-fill" id="meter-fill"></div>
+            </div>
+            <div class="meter-text" id="meter-text">Press record, then sing or hum.</div>
           </div>
         </div>
+        <p id="clip-warning" class="note warn" hidden>Too loud: the recording is clipping. Move a little further from the microphone, then record again.</p>
+
+        <div class="alt-inputs">
+          <label class="btn btn-secondary file-btn" id="upload-label">
+            Upload a WAV file
+            <input id="file-upload" type="file" accept=".wav,audio/wav,audio/x-wav" disabled>
+          </label>
+          <details class="more inline" id="examples">
+            <summary>Try an example recording</summary>
+            <div class="example-row">
+              <label for="example-select" class="sr-only">Example recording</label>
+              <select id="example-select"></select>
+              <button id="btn-load-example" class="btn btn-secondary" type="button" disabled>Use this example</button>
+            </div>
+          </details>
+        </div>
+
+        <details class="more" id="room-box">
+          <summary>Check my room first (optional, 3 seconds)</summary>
+          <p class="small">Stay silent for three seconds. We check for fan or hum noise, and use it to clean the recording more carefully.</p>
+          <button id="btn-room" class="btn btn-secondary" type="button" disabled>Listen to my room</button>
+          <p id="room-result" class="note" hidden role="status"></p>
+        </details>
       </div>
 
-      <div id="pre-send-box" hidden>
-        <h3>Preview before sending</h3>
-        <p id="pre-send-meta" class="small muted"></p>
-        <audio id="pre-send-audio" controls style="width:100%; margin:8px 0;"></audio>
-        <div id="trim-confirm-box" class="notice warn" hidden></div>
-        <div class="btn-row">
-          <button id="btn-analyze" class="btn btn-primary">Analyze recording →</button>
+      <div id="preview-panel" class="preview" hidden>
+        <h2 class="h-sub">Listen before sending</h2>
+        <audio id="preview-audio" controls preload="auto"></audio>
+        <p id="preview-meta" class="small muted"></p>
+        <div id="trim-box" class="note" hidden></div>
+        <div class="actions">
+          <button id="btn-check" class="btn btn-primary" type="button">Check this take</button>
+          <button id="btn-redo" class="btn btn-secondary" type="button">Record or upload again</button>
         </div>
       </div>
     </section>
 
-    <!-- Screen 4: Verdict -->
-    <section id="screen-4" class="card" hidden aria-labelledby="s4-title">
-      <div class="eyebrow">Step 4 of 8 · Input Quality Verdict</div>
-      <h2 id="s4-title">Evaluating recording...</h2>
-      <div id="analyze-progress-wrap">
-        <div class="progress-bar-bg"><div id="analyze-progress-fill" class="progress-bar-fill"></div></div>
-        <p id="analyze-progress-text" class="small muted">Running PESTO pitch evidence, spectral gate check, and FastTNet boundary hints...</p>
-      </div>
-      <div id="verdict-body" hidden>
-        <div id="verdict-badge" class="status-badge"></div>
-        <div id="verdict-reasons" class="notice"></div>
-        <div id="verdict-guidance" class="notice warn" hidden></div>
-        <div id="speech-fallback-box" class="notice" hidden>
-          <p><strong>Optional creative mode (outside research claim):</strong> convert spoken rhythm into a scale-quantized melody preview.</p>
-          <button id="btn-speech-preview" class="btn">Generate speech-to-melody preview</button>
-          <audio id="speech-preview-audio" controls hidden style="width:100%; margin-top:8px;"></audio>
+    <!-- ============ Step 2: Check ============ -->
+    <section id="step-2" class="panel" aria-labelledby="h-2" hidden>
+      <h1 id="h-2" tabindex="-1">Checking your take</h1>
+      <div id="progress-box">
+        <div class="progress" role="progressbar" aria-labelledby="progress-stage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
+          <div class="progress-fill" id="progress-fill"></div>
         </div>
-        <div class="btn-row">
-          <button id="btn-verdict-rerecord" class="btn">← Record or upload another take</button>
-          <button id="btn-verdict-next" class="btn btn-primary" hidden>Continue to hear-back →</button>
+        <p id="progress-stage" class="small">Starting…</p>
+        <p class="small muted">This usually takes under ten seconds.</p>
+      </div>
+
+      <div id="verdict" hidden>
+        <div class="verdict-head">
+          <span class="verdict-icon" id="verdict-icon" aria-hidden="true"></span>
+          <div>
+            <p class="verdict-title" id="verdict-title"></p>
+            <p class="small muted" id="verdict-meta"></p>
+          </div>
+        </div>
+        <ul class="reasons" id="verdict-reasons"></ul>
+        <div id="verdict-guidance" class="note warn" hidden></div>
+        <details class="more" id="speech-box" hidden>
+          <summary>This sounds like speech. Optional creative preview</summary>
+          <p class="small">Outside the research claim: turn the rhythm of your speech into a simple tune. It is not used by the next stage.</p>
+          <button id="btn-speech" class="btn btn-secondary" type="button">Make a preview</button>
+          <audio id="speech-audio" controls hidden></audio>
+        </details>
+        <div class="actions">
+          <button id="btn-continue" class="btn btn-primary" type="button" hidden>Continue</button>
+          <button id="btn-retake" class="btn btn-secondary" type="button">Record or upload another take</button>
         </div>
       </div>
     </section>
 
-    <!-- Screen 5: Here is what I heard -->
-    <section id="screen-5" class="card" hidden aria-labelledby="s5-title">
-      <div class="eyebrow">Step 5 of 8 · Read-Only Extractor Hear-Back</div>
-      <h2 id="s5-title">Here is what I heard.</h2>
-      <p class="muted">
-        Compare your original voice with the read-only pitch synthesis from the shared extractor.
-        Dashed vertical lines show FastTNet boundary hints; shaded regions mark ambiguous spans.
-      </p>
-      <div class="canvas-box" id="hearback-svg-box"></div>
-      <div id="bpdr-multiview-summary" class="notice ok" hidden></div>
-      <div class="ab-grid">
-        <div class="ab-box">
-          <strong>Original recording</strong>
-          <p class="small muted">Your normalized mono vocal.</p>
-          <audio id="hb-orig-audio" controls></audio>
-        </div>
-        <div class="ab-box">
-          <strong>Synthesised hear-back (Read-only preview)</strong>
-          <p class="small muted">What the downstream extractor hears after FastTNet boundary hints.</p>
-          <audio id="hb-synth-audio" controls></audio>
-        </div>
+    <!-- ============ Step 3: Is this your tune? ============ -->
+    <section id="step-3" class="panel" aria-labelledby="h-3" hidden>
+      <h1 id="h-3" tabindex="-1">Is this your tune?</h1>
+      <p class="lead">Play your recording, then the melody we detected. The line shows the pitch we heard over time.</p>
+
+      <div class="ribbon-wrap">
+        <div id="ribbon" class="ribbon" role="img" aria-label="Pitch line of your recording over time"></div>
+        <p id="ribbon-desc" class="sr-only"></p>
       </div>
-      <div class="notice">
-        <strong>Does this sound like your tune?</strong>
+
+      <div class="player" id="player-bar">
+        <button id="btn-play" class="btn btn-secondary play-btn" type="button" aria-label="Play">▶</button>
+        <input id="scrub" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in recording">
+        <span id="play-time" class="time">0:00 / 0:00</span>
       </div>
-      <div class="btn-row">
-        <button id="btn-hb-yes" class="btn btn-primary">Yes, sounds right → Finish</button>
-        <button id="btn-hb-clarify" class="btn">Not quite — clarify ambiguous moments →</button>
+      <div class="seg" role="radiogroup" aria-label="What to play">
+        <label><input type="radio" name="src" value="original" checked><span>Your voice</span></label>
+        <label><input type="radio" name="src" value="heard"><span>What we heard</span></label>
+      </div>
+      <p class="small muted">“What we heard” is a synthesised preview of the detected melody. The next stage works from your recording, not from this preview.</p>
+      <audio id="player" preload="auto"></audio>
+
+      <div id="ask" class="ask">
+        <p class="ask-q" id="ask-q">Does this sound like your tune?</p>
+        <div class="actions">
+          <button id="btn-yes" class="btn btn-primary" type="button">Yes, that’s it</button>
+          <button id="btn-notquite" class="btn btn-secondary" type="button">Not quite</button>
+        </div>
+        <p id="nothing-unclear" class="note" hidden></p>
+      </div>
+
+      <div id="cards" hidden>
+        <div class="cards-head">
+          <h2 class="h-sub" id="card-heading" tabindex="-1">A quick question</h2>
+          <span class="small muted" id="card-progress"></span>
+        </div>
+        <div id="card-body"></div>
+        <p class="small muted">Shortcuts: <kbd>1</kbd> first option, <kbd>2</kbd> second option, <kbd>S</kbd> can’t tell.</p>
+        <audio id="clip-audio" preload="auto"></audio>
+      </div>
+
+      <div id="review" hidden>
+        <h2 class="h-sub" id="review-heading" tabindex="-1">Review the change</h2>
+        <p class="small">Only moments you chose to nudge are changed (by at most a third of a semitone). Each change is re-checked after it is made, and undone automatically if the check does not confirm it helped. Nothing is applied without your OK.</p>
+        <div id="review-list"></div>
+        <div class="actions">
+          <button id="btn-apply" class="btn btn-primary" type="button">Finish</button>
+        </div>
       </div>
     </section>
 
-    <!-- Screen 6: Clarify (Active Intent Confirmation) -->
-    <section id="screen-6" class="card" hidden aria-labelledby="s6-title">
-      <div class="eyebrow">Step 6 of 8 · Active Intent Confirmation</div>
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h2 id="s6-title">Clarify ambiguous moments</h2>
-        <span id="clarify-progress" class="mono small">Card 1 of 3</span>
+    <!-- ============ Step 4: Ready ============ -->
+    <section id="step-4" class="panel" aria-labelledby="h-4" hidden>
+      <h1 id="h-4" tabindex="-1">Your melody is ready</h1>
+      <p class="lead" id="ready-lead"></p>
+      <ul class="reasons" id="ready-points"></ul>
+      <audio id="final-audio" controls preload="auto"></audio>
+      <p class="small muted">Next in Harmony Lab: melody analysis, then chords. Those stages are not part of this demo screen.</p>
+      <div class="actions">
+        <button id="btn-another" class="btn btn-primary" type="button">Record another take</button>
+        <button id="btn-delete" class="btn btn-danger" type="button">Delete my recording now</button>
       </div>
-      <div class="meter-wrap">
-        <div style="display:flex; justify-content:space-between; font-size:13px;">
-          <span>Calibrated melody trust: <strong id="trust-meter-text">—</strong></span>
-          <span class="mono small muted">Keys: [1] Option A · [2] Option B · [S] Skip</span>
-        </div>
-        <div class="meter-bar-bg"><div id="trust-meter-fill" class="meter-bar-fill"></div></div>
-      </div>
+      <p id="delete-note" class="note ok" role="status" hidden></p>
 
-      <div id="question-card-box"></div>
-    </section>
-
-    <!-- Screen 7: Review Changes -->
-    <section id="screen-7" class="card" hidden aria-labelledby="s7-title">
-      <div class="eyebrow">Step 7 of 8 · Review Bounded Pitch Centring</div>
-      <h2 id="s7-title">Review requested pitch centring</h2>
-      <p class="muted">
-        Only spans you marked "Centred" are adjusted (max ±35 cents, 25 ms crossfade).
-        Every edit is re-checked post-render; any span that does not improve rolls back automatically.
-      </p>
-      <div id="repair-review-list"></div>
-      <div class="btn-row">
-        <button id="btn-apply-recheck" class="btn btn-primary">Accept &amp; proceed to hand-off →</button>
-      </div>
-    </section>
-
-    <!-- Screen 8: Hand-off Receipt -->
-    <section id="screen-8" class="card" hidden aria-labelledby="s8-title">
-      <div class="eyebrow">Step 8 of 8 · Downstream Hand-off Receipt (v0.2)</div>
-      <h2 id="s8-title">Ready for downstream melody &amp; harmony components.</h2>
-      <div id="handoff-summary"></div>
-      <div class="canvas-box" id="trust-curve-box"></div>
-      <h3>Per-span Intent Map <span class="proposal-tag">PROPOSAL · Needs Vishwa Adoption</span></h3>
-      <div style="overflow-x:auto;">
-        <table class="data-table" id="intent-map-table"></table>
-      </div>
-      <details style="margin-top:16px;">
-        <summary style="cursor:pointer;">Inspect full hand-off JSON (bpdr_studio_handoff/0.2)</summary>
-        <pre id="handoff-json" class="json-pre"></pre>
+      <details class="more" id="receipt">
+        <summary>For examiners: hand-off receipt (v0.2)</summary>
+        <dl class="kv" id="receipt-kv"></dl>
+        <p class="small">Per-span intent map. <span class="tag">proposal</span> fields need a teammate to adopt them before they have any effect on the live pipeline. The trust values are hand-set heuristics, not calibrated.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Per-span intent map"><table class="table" id="intent-table"></table></div>
+        <p class="small"><a id="dl-audio" href="#" download>Download accepted.wav</a> · <a id="dl-sidecar" href="#" download>Download sidecar.json</a></p>
+        <pre id="receipt-json" class="json" tabindex="0" aria-label="Hand-off JSON"></pre>
       </details>
-      <div class="btn-row">
-        <button id="btn-another-take" class="btn btn-primary">Record another take</button>
-        <button id="btn-delete-now" class="btn btn-danger">Delete my recording now</button>
-      </div>
-      <div id="delete-status" class="notice ok" hidden role="status"></div>
     </section>
   </main>
+
+  <footer class="app-footer">
+    <span>J26-DS-339 · Component 1 · Vocal input validation and intent confirmation</span>
+    <span class="muted">Research prototype. Development evidence only.</span>
+  </footer>
 </body>
 </html>
