@@ -1,0 +1,127 @@
+{
+  "schema": "bpdr_evidence_manifest_sha256/0.1",
+  "generated_utc": "2026-11-30T04:57:25Z",
+  "count": 24,
+  "artifacts": [
+    {
+      "path": "deliverables/benchmarks/aic_dev_evaluation_v0.3.json",
+      "bytes": 73842,
+      "sha256": "230459e629a9306ffd82284fb72780b69092e27c856e4b8f9d88bca127aa8583"
+    },
+    {
+      "path": "deliverables/benchmarks/downstream_harmony_impact.json",
+      "bytes": 10534,
+      "sha256": "ab7003a207856638ce2ca02f19726f3588d72650f0d4d80d8162e32c45ce6d95"
+    },
+    {
+      "path": "deliverables/benchmarks/nfr_and_gate_audit.json",
+      "bytes": 18116,
+      "sha256": "ec5f1831ba84e2cc92474c43df3c6c96fe6841e7e04d5b3d39dfa49bdecd26f3"
+    },
+    {
+      "path": "deliverables/benchmarks/r2_weight_matched_control_results.json",
+      "bytes": 98506,
+      "sha256": "5119245d7420af1e522eeb5503ef75112d286c257a2a934225355c51f267b7e4"
+    },
+    {
+      "path": "deliverables/benchmarks/r4_delivered_wav_benchmark.json",
+      "bytes": 2683,
+      "sha256": "d8fae7e232ea53d533dc4a9be28e9d477ba6fa7070f788670817d0dc1e66d137"
+    },
+    {
+      "path": "deliverables/benchmarks/studio_vocadito_benchmark_clean.json",
+      "bytes": 77410,
+      "sha256": "e45490e3629048770e70ea111218acf1ebe40228fb0509e7de0e5efad883c2ad"
+    },
+    {
+      "path": "deliverables/benchmarks/studio_vocadito_benchmark_noisy.json",
+      "bytes": 156128,
+      "sha256": "09d728bfcd7cd317613116068c0657b056608d667164673cb55e502e76d5cd1a"
+    },
+    {
+      "path": "deliverables/benchmarks/w0_open_benchmarks.json",
+      "bytes": 5269,
+      "sha256": "69780fc0ee5a23b0ee885e18593bc024bd4959b3d0199a48f015fed28df204d1"
+    },
+    {
+      "path": "deliverables/benchmarks/w3_public_heldout_results.json",
+      "bytes": 4925,
+      "sha256": "dc25857922a4257195c4a59956d85941b96cb4414f0d2f4a6aac10670d154410"
+    },
+    {
+      "path": "deliverables/README.md",
+      "bytes": 8630,
+      "sha256": "fa66262b46ddd92d6934d63a0e6e7db92e365c9f2404edc65d8894382aeb1e8e"
+    },
+    {
+      "path": "deliverables/Component1_Panel_Decision_and_Deviation_Log.md",
+      "bytes": 8231,
+      "sha256": "5974b4549455534b1c03bea3804ec1d88bbaaacab87fed2e4f1c2c173022fd10"
+    },
+    {
+      "path": "deliverables/Component1_Panel_Decision_and_Deviation_Log.pdf",
+      "bytes": 268412,
+      "sha256": "b957a18c8a981ba7e9e3feac35ce5195246f4e162f689ff03029c22acaea2f6d"
+    },
+    {
+      "path": "deliverables/Component1_Complete_Story_From_Beginning_to_Now.md",
+      "bytes": 40454,
+      "sha256": "018634419e9dbfd61f6efd4ce513725f158cbc3a9835fd565ff5e6f3be6caf24"
+    },
+    {
+      "path": "deliverables/Component1_Complete_Story_From_Beginning_to_Now.pdf",
+      "bytes": 2811194,
+      "sha256": "0ae96d03d32094f3cb7f8b9dbc9b12cdc14760d3ece34d99a03b432cf73be22a"
+    },
+    {
+      "path": "results/studio/aic/aic_dev_results.json",
+      "bytes": 73842,
+      "sha256": "230459e629a9306ffd82284fb72780b69092e27c856e4b8f9d88bca127aa8583"
+    },
+    {
+      "path": "results/studio/w0/w0_open_benchmarks.json",
+      "bytes": 5269,
+      "sha256": "69780fc0ee5a23b0ee885e18593bc024bd4959b3d0199a48f015fed28df204d1"
+    },
+    {
+      "path": "results/studio/w3/w3_public_heldout_results.json",
+      "bytes": 4925,
+      "sha256": "dc25857922a4257195c4a59956d85941b96cb4414f0d2f4a6aac10670d154410"
+    },
+    {
+      "path": "results/studio/r4/r4_delivered_wav_benchmark.json",
+      "bytes": 2683,
+      "sha256": "d8fae7e232ea53d533dc4a9be28e9d477ba6fa7070f788670817d0dc1e66d137"
+    },
+    {
+      "path": "results/studio/nfr/nfr_and_gate_audit.json",
+      "bytes": 18116,
+      "sha256": "ec5f1831ba84e2cc92474c43df3c6c96fe6841e7e04d5b3d39dfa49bdecd26f3"
+    },
+    {
+      "path": "results/studio/evidence/validation.json",
+      "bytes": 941,
+      "sha256": "d11d79607843199a216dce6812066b52def5236336613d3f8f2454321b89ac54"
+    },
+    {
+      "path": "debate_room/FROZEN_voi_v2_3.json",
+      "bytes": 1755,
+      "sha256": "2d79acc285e03ca81c5c7887fe45307928b8791e68d48639d1ca86012fe009e3"
+    },
+    {
+      "path": "debate_room/DEPENDENCY_MANIFEST_v2_3.json",
+      "bytes": 1264,
+      "sha256": "df2fe8e5770270032428d78d69fdf01f592375891cf9ff887550e6dfc69ca969"
+    },
+    {
+      "path": "debate_room/T2_RESULT_v2_3.json",
+      "bytes": 73842,
+      "sha256": "230459e629a9306ffd82284fb72780b69092e27c856e4b8f9d88bca127aa8583"
+    },
+    {
+      "path": "debate_room/T2_RUN_LOG.json",
+      "bytes": 681,
+      "sha256": "4746bd5d07f36df1923ddf148c7b4b30aaed2b52a3889222f95047ef7ac72624"
+    }
+  ]
+}

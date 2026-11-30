@@ -53,13 +53,13 @@ CLAIMS_LEDGER = {
     "may_claim": [
         {
             "claim": "Do-no-harm acceptance, located re-record guidance, and NFR latency compliance",
-            "evidence": "0 of 96 sung/hummed inputs falsely rejected; 0 false accepts across silence (4), >2% clipping (5), speech (4), and environmental noise (8) after clean.choose voicing guard; 6/6 chant-like singing accepted; 30-run end-to-end latency p50 = 9.54 s, p95 = 15.46 s (< 30.0 s target).",
-            "limit": "Room-check thresholds (-55/-40 dB) are untested on real rooms; 7/8 2-voice polyphonic mixtures accepted (single-voice pipeline limit); preservation unvalidated by human listeners (ethics parked).",
+            "evidence": "0/96 sung/hummed inputs falsely rejected post-gate-fix (CP 95% upper bound 3.1%); 0 false accepts across silence (0/5: 1 real + 4 synthetic, CP<=45.1%), >2% clipping (0/6: 1 real + 5 synthetic, CP<=39.3%), speech (0/6: 2 real + 4 synthetic, CP<=39.3%), and environmental/white noise (0/8: 4 real + 4 synthetic where 2 white-noise levels were used to tune the fix, CP<=31.2%); 6/6 synthetic chant accepted; 30-run end-to-end latency p50 = 6.96 s, p95 = 10.69 s (default auto-trim, mean 16.42 s) and p50 = 6.36 s, p95 = 7.57 s, max = 8.09 s (< 30.0 s target on full 20.0 s phrases).",
+            "limit": "Room-check thresholds (-55/-40 dB) are untested on real rooms; intent='sung' intentionally bypasses the speech gate (2/2 real speech accepted if forced); 7/8 2-voice polyphonic mixtures accepted (single-voice pipeline); small-n gate upper bounds are 31-45%; preservation unvalidated by human listeners (ethics parked).",
         },
         {
             "claim": "+0.134 to +0.145 note F1 over PESTO on dev and public held-out Vocadito, mostly from the note-formation rule",
-            "evidence": "Dev (39 windows, 14 singers): studio_v1 0.631 [0.585, 0.676] vs PESTO 0.486 (+0.145), heuristic 0.602. Held-out (15 non-training singers, symmetric mean(A1, A2)): studio_v1 0.580 [0.517, 0.632] vs PESTO 0.444 (+0.134 [0.089, 0.175]), heuristic 0.575 (+0.011 [-0.024, +0.054] learned increment).",
-            "limit": "Clean-audio learned increment CI includes 0 on both dev and held-out; ~80-92% of the gain comes from the 20 ms mel-flux + segment-median rule.",
+            "evidence": "Dev (39 windows, 14 singers): studio_v1 0.631 [0.585, 0.676] vs PESTO 0.486 (+0.145), heuristic 0.602. Held-out (symmetric mean(A1, A2)): 15 non-training singers studio_v1 0.580 [0.517, 0.632] vs PESTO 0.444 (+0.134 [0.089, 0.175]), heuristic 0.575 (+0.011 [-0.024, +0.054] learned increment); 11 non-probe-track singers studio_v1 0.556 (+0.144 vs PESTO); 9 strictly untouched singers studio_v1 0.543 (+0.138 vs PESTO, +0.006 vs heuristic). W0a HumTrans dev_M02 (64 clips, 1 hummer, clip-level CI): provisional boundary col70 Onset F1 is 0.539 [0.521, 0.556] (pd=2..5) to 0.581 [0.556, 0.604] (pd=8; threshold-insensitive 0.3..0.7 because voicing transitions=1.0).",
+            "limit": "Clean-audio learned increment CI includes 0 on both dev and held-out; ~80-92% of the gain comes from the 20 ms mel-flux + segment-median rule; W0b VocalSet pilot benchmark is withdrawn (I-30: multi-note scales invalidated file-median baseline).",
         },
         {
             "claim": "Learned boundary model is more robust than the extractor's edges under timing jitter",
@@ -68,13 +68,13 @@ CLAIMS_LEDGER = {
         },
         {
             "claim": "Reference-free blind repair of small pitch errors is information-limited (honest negative result)",
-            "evidence": "Blind detection AUROC 0.62-0.64; 4 model families tie around ~10% verified repairs; R2 weight-matched control (12/12 healthy fits) fails delivery gate on dev and on 20 pooled public held-out singers (24.10-25.07 c on +25 c Parselmouth shifts, 3.38-3.77 c original harm).",
-            "limit": "No benefit larger than ~3 c detected; earlier 4-view bpdr_multiview_repair_benchmark is RETRACTED (I-18 target leakage).",
+            "evidence": "Blind detection AUROC 0.62-0.64; 4 model families tie around ~10% verified repairs; R2 weight-matched control (12/12 healthy fits) fails delivery gate on dev and on 20 pooled public held-out singers under both Parselmouth (24.10-25.07 c on +25 c shifts; bpdr minus aug = -0.49 c [-0.96, -0.02], bpdr minus frame = -1.13 c [-2.21, -0.13]) and librosa control (23.87-24.98 c; -0.70 c, -1.28 c), while original-audio harm triples (3.38-3.77 c vs 1.00-1.19 c dev).",
+            "limit": "BPDR's <1.2 c difference is statistically nonzero on 20 held-out singers but practically negligible (24 c MAE failure); earlier 4-view bpdr_multiview_repair_benchmark is RETRACTED (I-18 target leakage).",
         },
         {
             "claim": "Praat/Parselmouth TD-PSOLA span repair (R-4) and AIC v0.3 development simulation",
-            "evidence": "R-4 on 21 Vocadito dev files (219 spans): Parselmouth TD-PSOLA applied 201/219 spans with 1.67 c [1.28, 2.20] independent YIN shift error and 0.0 outside-region sample diff. AIC v0.3 removes the retracted 7.47 c constant (uses 1.67 c), scores boundary Note F1 symmetrically vs mean(A1, A2), and runs the frozen v2.3 stopping_rule once (50 ms, per-fold tau): at K=3 it asks 1.89 questions per window instead of 3.00 (reduction 1.11 [0.64, 1.56]) for a Note F1 change of -0.0040 [-0.0083, -0.0005]; the non-inferiority bound (-0.01) is met only narrowly. The earlier v2.2 T2 run is void.",
-            "limit": "Development windows only (Vocadito, 14 singers, selection-contaminated), oracle listener who never errs, scored against mean(A1, A2). The Note F1 loss is real (about 45% of the K=3 gain; 56% of the gain is kept). It is lowest-confidence plus a 10% false-ask threshold (about 20% recall of true boundaries), so no value-of-information claim, and no claim about real users, harm, or pitch questions. Human pilot and blinded listening deferred while ethics is parked. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
+            "evidence": "R-4 on 21 Vocadito dev files (219 spans, 201 applied): independent librosa.yin realised-shift error 1.67 c [1.28, 2.20], forced 0 c identity round-trip drift 1.61 c [1.00, 2.27] (vs librosa 0.006 c; production skips rendering when |shift| < 1.0 c), 0.0 outside-region sample diff. AIC v0.3 removes the retracted 7.47 c constant (uses 1.67 c), scores boundary Note F1 symmetrically vs mean(A1, A2), and runs the frozen v2.3 stopping_rule once (50 ms, per-fold tau): at K=3 it asks 1.89 questions per window instead of 3.00 (reduction 1.11 [0.64, 1.56]) for a Note F1 change of -0.0040 [-0.0083, -0.0005]; the non-inferiority bound (-0.01) is met only narrowly. The earlier v2.2 T2 run is void.",
+            "limit": "Parselmouth shows no acoustic advantage over librosa (-0.31 c YIN [-0.71, +0.19], -4.1 Hz centroid [-22.6, +14.7]) and is chosen solely for Proposal p. 26 compliance; internal PESTO reduction (32.56 c) is circular and not a headline metric. AIC T2: development windows only (Vocadito, 14 singers, selection-contaminated), oracle listener who never errs, scored against mean(A1, A2). The Note F1 loss is real (about 45% of the K=3 gain; 56% of the gain is kept). It is lowest-confidence plus a 10% false-ask threshold (about 20% recall of true boundaries), so no value-of-information claim, and no claim about real users, harm, or pitch questions. Human pilot and blinded listening deferred while ethics is parked. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
         },
     ],
     "do_not_claim": [
@@ -88,6 +88,9 @@ CLAIMS_LEDGER = {
         "That EIG question selection beats the simple lowest-confidence rule.",
         "That trust_curve is calibrated (its values are hand-set heuristics).",
         "That BPDR's custom loss terms caused the boundary gain (frame_only achieves equivalent accuracy).",
+        "That the gate rejects 2-voice or polyphonic mixtures (7/8 two-voice mixtures accepted; solo monophonic input assumed).",
+        "VocalSet W0b natural-deviation or injection-realism numbers (withdrawn under I-30 because pilot files were multi-note scales).",
+        "That Parselmouth TD-PSOLA is acoustically superior to librosa phase-vocoder (selected solely for Proposal p. 26 compliance; 1.61 c forced 0 c round-trip drift vs 0.006 c).",
         "That AIC improves the live pipeline before Vishwa/Pasan adopt confirmed_boundary and trust_curve.",
         "Any human-user benefit before an ethics-approved human pilot.",
     ],

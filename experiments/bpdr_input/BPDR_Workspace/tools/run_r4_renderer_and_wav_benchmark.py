@@ -75,15 +75,14 @@ def _spectral_centroid_hz(x: np.ndarray, sr: int, start_s: float, end_s: float) 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     decl = {
-        "schema": "r4_renderer_and_wav_declaration/0.1",
+        "schema": "r4_renderer_and_wav_declaration/0.2",
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "renderers": ["parselmouth", "librosa"],
         "max_shift_cents": 35.0,
         "vocadito_manifest": "results/studio/r1/studio_vocadito_benchmark.json",
-        "vocalset_dev_dir": "datasets/vocalset_pilot/originals",
         "independent_tracker": "librosa.yin(fmin=65,fmax=800,frame=2048,hop=256)",
-        "metrics": ["pesto_error_reduction_cents", "yin_abs_realised_shift_error_cents",
-                    "spectral_centroid_shift_hz", "identity_0c_drift_cents", "outside_region_diff_max"],
+        "headline_metrics": ["yin_realised_shift_abs_error_cents", "identity_0c_yin_drift_cents", "outside_region_max_sample_diff"],
+        "internal_consistency_only": ["internal_pesto_gate_shift_cents_circular"],
     }
     decl_bytes = json.dumps(decl, indent=2, sort_keys=True).encode("utf-8")
     decl_sha = hashlib.sha256(decl_bytes).hexdigest()
@@ -195,11 +194,11 @@ def main() -> None:
         sc_s = {k.replace("_sc_shift", ""): v for k, v in by_singer[rend].items() if k.endswith("_sc_shift")}
         summary[rend] = {
             **counts[rend],
-            "pesto_error_reduction_cents": _cluster_ci(pesto_s),
             "yin_realised_shift_abs_error_cents": _cluster_ci(yin_s),
-            "spectral_centroid_abs_shift_hz": _cluster_ci(sc_s),
             "identity_0c_yin_drift_cents": _cluster_ci(identity_drift[rend]),
+            "spectral_centroid_abs_shift_hz": _cluster_ci(sc_s),
             "outside_region_max_sample_diff": round(outside_max_diff[rend], 8),
+            "internal_pesto_gate_shift_cents_circular": _cluster_ci(pesto_s),
         }
 
     # Paired difference: parselmouth minus librosa on spectral centroid shift and YIN shift error
@@ -211,8 +210,16 @@ def main() -> None:
     common_yin = {s: [p_yin[s] - l_yin[s]] for s in sorted(set(p_yin) & set(l_yin))}
 
     out = {
-        "schema": "r4_delivered_wav_benchmark/0.1",
+        "schema": "r4_delivered_wav_benchmark/0.2",
         "declaration_sha256": decl_sha,
+        "headline_metrics": {
+            "parselmouth_yin_realised_shift_abs_error_cents": summary["parselmouth"]["yin_realised_shift_abs_error_cents"],
+            "parselmouth_identity_0c_yin_drift_cents": summary["parselmouth"]["identity_0c_yin_drift_cents"],
+            "librosa_identity_0c_yin_drift_cents": summary["librosa"]["identity_0c_yin_drift_cents"],
+            "outside_region_max_sample_diff": summary["parselmouth"]["outside_region_max_sample_diff"],
+        },
+        "circularity_note": "internal_pesto_gate_shift_cents_circular measures before-vs-after distance to nearest semitone using the same PESTO tracker that chose the shift and gated rollback; it is an internal gate-consistency statistic, NOT an independent accuracy headline.",
+        "parselmouth_selection_rationale": "Selected solely for Proposal p. 26 Praat/Parselmouth TD-PSOLA compliance. Paired comparison vs librosa shows no acoustic superiority (-0.31 c YIN, -4.1 Hz centroid, CIs include 0) and higher forced 0 c round-trip resynthesis drift (1.61 c vs 0.006 c; production skips rendering when |shift| < 1.0 c).",
         "vocadito_dev": summary,
         "paired_parselmouth_minus_librosa": {
             "n_singers": len(common_sc),

@@ -148,14 +148,12 @@ def _roc_auc(y_true: np.ndarray, y_score: np.ndarray) -> float:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     decl = {
-        "schema": "w0_open_benchmarks_declaration/0.1",
+        "schema": "w0_open_benchmarks_declaration/0.2",
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "w0a_dataset": "datasets/humtrans/subset/development/M02_* (M03 untouched)",
+        "w0a_dataset": "datasets/humtrans_r1/analysis (person == M02 only; M03-M05/VALID/TEST untouched)",
         "w0a_grid_thr": [0.3, 0.4, 0.5, 0.6, 0.7],
         "w0a_grid_pd": [2, 3, 5, 8],
-        "w0b_dataset": "datasets/vocalset_pilot/originals/*_long_straight_*.wav",
-        "w0b_tonic_rule": "circular mean cents residual per recording, straight-tone fixed target",
-        "w0b_injection_cents": 25.0,
+        "w0b_status": "WITHDRAWN (Issue I-30): vocalset_pilot/originals contains multi-note scales/arpeggios; file-wide median subtracted scale intervals (~500 c), making natural deviation and AUROC invalid.",
     }
     decl_bytes = json.dumps(decl, indent=2, sort_keys=True).encode("utf-8")
     decl_sha = hashlib.sha256(decl_bytes).hexdigest()
@@ -184,6 +182,14 @@ def main() -> None:
         raw = np.load(npz_path)["raw_views"][0]
         m02_items.append((s["key"], raw, ons))
 
+    # Diagnose threshold insensitivity on col 70 (analysis.py:67 transition = 1.0 at voicing edges)
+    total_pks_at_03 = 0
+    pks_ge_07 = 0
+    for _, raw, _ in m02_items:
+        pk03, _ = find_peaks(raw[:, 70], height=0.3, distance=2)
+        total_pks_at_03 += int(len(pk03))
+        pks_ge_07 += int((raw[pk03, 70] >= 0.7).sum())
+
     grid_cells = []
     for thr in decl["w0a_grid_thr"]:
         for pd in decl["w0a_grid_pd"]:
@@ -206,74 +212,33 @@ def main() -> None:
                 "ci95": [round(float(lo), 4), round(float(hi), 4)],
             })
 
-    # --- W0b: VocalSet straight-tone natural deviation & injection realism ---
-    vs_files = sorted(VOCALSET_PILOT_DIR.rglob("*.wav"))
-    natural_abs_devs = []
-    per_singer_devs: Dict[str, List[float]] = defaultdict(list)
-    feat_nat, feat_inj = [], []
-
-    for vf in vs_files:
-        singer = vf.name.split("_")[0]
-        x_raw, _ = E.load_mono(vf, max_s=E.MAX_SECONDS)
-        xn = E.normalize(x_raw)
-        trk = E.pesto_track(xn)
-        v = np.asarray(trk["voiced"], dtype=bool) & np.isfinite(trk["f0"]) & (trk["conf"] > 0.5)
-        if v.sum() < 20:
-            continue
-        f0_v = np.asarray(trk["f0"], dtype=float)[v]
-        cents = 1200.0 * np.log2(f0_v / 440.0)
-        med_c = float(np.median(cents))
-        dev_c = cents - med_c  # straight-tone deviation around singer's own chosen pitch target
-        abs_dev = np.abs(dev_c)
-        natural_abs_devs.extend(abs_dev.tolist())
-        per_singer_devs[singer].extend(abs_dev.tolist())
-
-        # Local feature vector on central 0.8s span: [abs_dev_median, iqr_dev, diff_jitter_std]
-        t = np.asarray(trk["t"], dtype=float)
-        dur = len(xn) / E.SR
-        if dur >= 1.4:
-            a_s, b_s = 0.3, min(dur - 0.3, 1.1)
-            m = (t >= a_s) & (t <= b_s) & np.asarray(trk["voiced"], dtype=bool) & np.isfinite(trk["f0"])
-            if m.sum() >= 10:
-                c_seg = 1200.0 * np.log2(np.asarray(trk["f0"], dtype=float)[m] / 440.0) - med_c
-                feat_nat.append([float(np.median(np.abs(c_seg))), float(np.percentile(c_seg, 75) - np.percentile(c_seg, 25)), float(np.std(np.diff(c_seg)))])
-                # Injected +25 c via Parselmouth
-                y_inj = span_repair._apply_span_pitch_shift(xn, E.SR, a_s, b_s, 25.0, renderer="parselmouth")
-                trk_inj = E.pesto_track(E.normalize(y_inj))
-                m2 = (np.asarray(trk_inj["t"]) >= a_s) & (np.asarray(trk_inj["t"]) <= b_s) & np.asarray(trk_inj["voiced"], dtype=bool) & np.isfinite(trk_inj["f0"])
-                if m2.sum() >= 10:
-                    c2 = 1200.0 * np.log2(np.asarray(trk_inj["f0"], dtype=float)[m2] / 440.0) - med_c
-                    feat_inj.append([float(np.median(np.abs(c2))), float(np.percentile(c2, 75) - np.percentile(c2, 25)), float(np.std(np.diff(c2)))])
-
-    nat_arr = np.asarray(natural_abs_devs, dtype=float)
-    auroc_jitter = 0.5
-    auroc_iqr = 0.5
-    if feat_nat and feat_inj:
-        fn = np.asarray(feat_nat, dtype=float)
-        fi = np.asarray(feat_inj, dtype=float)
-        y_lbl = np.concatenate([np.zeros(len(fn)), np.ones(len(fi))])
-        auroc_iqr = _roc_auc(y_lbl, np.concatenate([fn[:, 1], fi[:, 1]]))
-        auroc_jitter = _roc_auc(y_lbl, np.concatenate([fn[:, 2], fi[:, 2]]))
+    best_cell = max(grid_cells, key=lambda c: c["onset_f1_mean"]) if grid_cells else None
+    worst_cell = min(grid_cells, key=lambda c: c["onset_f1_mean"]) if grid_cells else None
 
     out = {
-        "schema": "w0_open_benchmarks/0.1",
+        "schema": "w0_open_benchmarks/0.2",
         "declaration_sha256": decl_sha,
         "w0a_humtrans_dev_m02": {
             "n_items": len(m02_items),
+            "n_singers": 1,
+            "ci_unit": "clip_level_64_clips_single_hummer_M02_not_singer_level",
             "metric": "onset_f1_50ms_provisional_boundary_col70",
+            "threshold_insensitivity_diagnostic": {
+                "peaks_found_at_thr03_pd2": total_pks_at_03,
+                "peaks_with_col70_ge_07": pks_ge_07,
+                "fraction_ge_07": round(pks_ge_07 / max(1, total_pks_at_03), 4),
+                "cause": "source/bpdr_input/audio/analysis.py:66-67 sets transition=(voiced[1:]!=voiced[:-1]).astype(float)=1.0 and boundary=max(onset, min(|delta|/100,1), transition); on hummed M02 clips, voicing edges dominate raw[:,70] with values >=0.7, making thresholds 0.3..0.7 identical.",
+            },
             "grid": grid_cells,
             "default_05_5": next((c for c in grid_cells if c["threshold"] == 0.5 and c["peak_distance"] == 5), None),
+            "best_cell": best_cell,
+            "worst_cell": worst_cell,
+            "grid_spread": round(float(best_cell["onset_f1_mean"] - worst_cell["onset_f1_mean"]), 4) if best_cell and worst_cell else 0.0,
         },
         "w0b_vocalset_natural_deviation": {
-            "n_files": len(vs_files),
-            "n_singers": len(per_singer_devs),
-            "n_voiced_frames": int(len(nat_arr)),
-            "abs_dev_median_cents": round(float(np.median(nat_arr)), 2) if len(nat_arr) else None,
-            "abs_dev_iqr_cents": [round(float(np.percentile(nat_arr, 25)), 2), round(float(np.percentile(nat_arr, 75)), 2)] if len(nat_arr) else None,
-            "abs_dev_p90_cents": round(float(np.percentile(nat_arr, 90)), 2) if len(nat_arr) else None,
-            "injection_realism_auroc_iqr": round(auroc_iqr, 3),
-            "injection_realism_auroc_jitter": round(auroc_jitter, 3),
-            "note": "Straight-tone professional scales around singer's own median pitch (not P2; distribution + injection-realism check only).",
+            "withdrawn": True,
+            "issue": "I-30",
+            "reason": "vocalset_pilot/originals contains multi-note scales and arpeggios rather than single-pitch straight tones; subtracting file-wide median pitch measured ~500 c scale intervals instead of pitch-target drift, invalidating both natural-deviation quantiles and injection-realism AUROC.",
         },
     }
     out_path = OUT_DIR / "w0_open_benchmarks.json"

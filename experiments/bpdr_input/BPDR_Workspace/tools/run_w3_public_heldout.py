@@ -192,7 +192,7 @@ def _cluster_ci(by_singer: Dict[str, List[float]], n_boot: int = 1000, seed: int
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     decl = {
-        "schema": "w3_public_heldout_declaration/0.1",
+        "schema": "w3_public_heldout_declaration/0.2",
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "vocadito_train_excluded": sorted(TRAIN_TRACK_IDS),
         "vocadito_probe_flagged": sorted(PROBE_TRACK_IDS),
@@ -201,7 +201,7 @@ def main() -> None:
         "heuristic_params_frozen": {"threshold": 0.5, "peak_distance": 5},
         "studio_v1_threshold_frozen": 0.80,
         "r2_injection_cents": 25.0,
-        "r2_renderer": "parselmouth",
+        "r2_renderers": ["parselmouth", "librosa"],
         "r2_checkpoints": "results/transformer_usability/2026-11-17_r2_weight_matched_control/fold_{1..4}/{arm}/checkpoint.pt",
     }
     decl_bytes = json.dumps(decl, indent=2, sort_keys=True).encode("utf-8")
@@ -210,21 +210,27 @@ def main() -> None:
 
     meta_rows = list(csv.DictReader(open(VOC_META, encoding="utf-8")))
     held_voc = [r for r in meta_rows if int(r["track_id"]) not in TRAIN_TRACK_IDS]
+    probe_singers = {f"voc:{r['singer_id']}" for r in meta_rows if int(r["track_id"]) in PROBE_TRACK_IDS}
 
-    # --- Part 1: Note F1 on Vocadito non-training (19 tracks / 15 singers) & pristine (12 / 9) ---
+    # --- Part 1: Note F1 on Vocadito non-training (15 singers), non-probe tracks (12 tracks / 11 singers), & strict untouched (9 singers) ---
     nf1_all: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
-    nf1_pristine: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+    nf1_nonprobe_tracks: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+    nf1_strict_singers: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
     a1_a2_all: Dict[str, List[float]] = defaultdict(list)
-    a1_a2_pristine: Dict[str, List[float]] = defaultdict(list)
+    a1_a2_nonprobe_tracks: Dict[str, List[float]] = defaultdict(list)
+    a1_a2_strict_singers: Dict[str, List[float]] = defaultdict(list)
 
     r2_models = _load_r2_models()
-    r2_pos_mae: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+    r2_pos_mae: Dict[str, Dict[str, Dict[str, List[float]]]] = {
+        rend: defaultdict(lambda: defaultdict(list)) for rend in ("parselmouth", "librosa")
+    }
     r2_orig_mae: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
 
     for r in held_voc:
         tid = int(r["track_id"])
         singer = f"voc:{r['singer_id']}"
-        is_pristine = tid not in PROBE_TRACK_IDS
+        is_nonprobe_track = tid not in PROBE_TRACK_IDS
+        is_strict_untouched = is_nonprobe_track and (singer not in probe_singers)
         wav_path = VOC_AUDIO / f"vocadito_{tid}.wav"
         a1 = _load_voc_notes(VOC_NOTES / f"vocadito_{tid}_notesA1.csv")
         a2 = _load_voc_notes(VOC_NOTES / f"vocadito_{tid}_notesA2.csv")
@@ -249,32 +255,37 @@ def main() -> None:
                           ("pesto_notes_from_track", n_pesto), ("heuristic_05_5", n_heur), ("studio_v1", n_v1)]:
             sym = 0.5 * (bsv.note_f1(est, a1) + bsv.note_f1(est, a2))
             nf1_all[name][singer].append(sym)
-            if is_pristine:
-                nf1_pristine[name][singer].append(sym)
+            if is_nonprobe_track:
+                nf1_nonprobe_tracks[name][singer].append(sym)
+            if is_strict_untouched:
+                nf1_strict_singers[name][singer].append(sym)
         ceil = 0.5 * (bsv.note_f1(a1, a2) + bsv.note_f1(a2, a1))
         a1_a2_all[singer].append(ceil)
-        if is_pristine:
-            a1_a2_pristine[singer].append(ceil)
+        if is_nonprobe_track:
+            a1_a2_nonprobe_tracks[singer].append(ceil)
+        if is_strict_untouched:
+            a1_a2_strict_singers[singer].append(ceil)
 
-        # R2 3-arm check with Parselmouth +-25c injection on central 1.0s span vs 0c identity
+        # R2 3-arm check with BOTH Parselmouth and librosa +-25c injection on central 1.0s span vs 0c identity
         dur = len(xn) / E.SR
         if dur >= 1.6:
             cache_dir = str(WORKSPACE / "results" / "pesto_cache")
             a_s, b_s = 0.3, min(dur - 0.3, 1.3)
-            x_inj = span_repair._apply_span_pitch_shift(xn, E.SR, a_s, b_s, 25.0, renderer="parselmouth")
             raw_orig71 = A.extract(xn.astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
-            raw_inj71 = A.extract(E.normalize(x_inj).astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
-            t_grid = np.arange(len(raw_inj71), dtype=float) * 0.02
-            span_mask = (t_grid >= a_s) & (t_grid <= b_s)
             for arm in ("augmentation_only", "frame_only", "bpdr"):
                 pred_orig, v_orig = _predict_r2_arm(r2_models[arm], raw_orig71, arm)
                 if v_orig.any():
                     r2_orig_mae[arm][singer].append(float(np.mean(np.abs(pred_orig[v_orig]))))
-                pred_inj, v_inj = _predict_r2_arm(r2_models[arm], raw_inj71, arm)
-                m_pos = span_mask & v_inj
-                if m_pos.any():
-                    # Target is -25.0 c to invert +25.0 c shift
-                    r2_pos_mae[arm][singer].append(float(np.mean(np.abs(pred_inj[m_pos] - (-25.0)))))
+            for rend in ("parselmouth", "librosa"):
+                x_inj = span_repair._apply_span_pitch_shift(xn, E.SR, a_s, b_s, 25.0, renderer=rend)
+                raw_inj71 = A.extract(E.normalize(x_inj).astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
+                t_grid = np.arange(len(raw_inj71), dtype=float) * 0.02
+                span_mask = (t_grid >= a_s) & (t_grid <= b_s)
+                for arm in ("augmentation_only", "frame_only", "bpdr"):
+                    pred_inj, v_inj = _predict_r2_arm(r2_models[arm], raw_inj71, arm)
+                    m_pos = span_mask & v_inj
+                    if m_pos.any():
+                        r2_pos_mae[rend][arm][singer].append(float(np.mean(np.abs(pred_inj[m_pos] - (-25.0)))))
 
     # --- Part 2: VocalSet Evaluation Stratum (8 singers) for R2 ---
     vs_wavs = sorted(VS_EVAL_DIR.rglob("*.wav"))[:16]  # 2 per singer across 8 singers
@@ -288,19 +299,21 @@ def main() -> None:
             continue
         cache_dir = str(WORKSPACE / "results" / "pesto_cache")
         a_s, b_s = 0.3, min(dur - 0.3, 1.3)
-        x_inj = span_repair._apply_span_pitch_shift(xn, E.SR, a_s, b_s, 25.0, renderer="parselmouth")
         raw_orig71 = A.extract(xn.astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
-        raw_inj71 = A.extract(E.normalize(x_inj).astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
-        t_grid = np.arange(len(raw_inj71), dtype=float) * 0.02
-        span_mask = (t_grid >= a_s) & (t_grid <= b_s)
         for arm in ("augmentation_only", "frame_only", "bpdr"):
             pred_orig, v_orig = _predict_r2_arm(r2_models[arm], raw_orig71, arm)
             if v_orig.any():
                 r2_orig_mae[arm][singer].append(float(np.mean(np.abs(pred_orig[v_orig]))))
-            pred_inj, v_inj = _predict_r2_arm(r2_models[arm], raw_inj71, arm)
-            m_pos = span_mask & v_inj
-            if m_pos.any():
-                r2_pos_mae[arm][singer].append(float(np.mean(np.abs(pred_inj[m_pos] - (-25.0)))))
+        for rend in ("parselmouth", "librosa"):
+            x_inj = span_repair._apply_span_pitch_shift(xn, E.SR, a_s, b_s, 25.0, renderer=rend)
+            raw_inj71 = A.extract(E.normalize(x_inj).astype(np.float32), E.SR, cache_dir=cache_dir)[0]["boundary_features_71"]
+            t_grid = np.arange(len(raw_inj71), dtype=float) * 0.02
+            span_mask = (t_grid >= a_s) & (t_grid <= b_s)
+            for arm in ("augmentation_only", "frame_only", "bpdr"):
+                pred_inj, v_inj = _predict_r2_arm(r2_models[arm], raw_inj71, arm)
+                m_pos = span_mask & v_inj
+                if m_pos.any():
+                    r2_pos_mae[rend][arm][singer].append(float(np.mean(np.abs(pred_inj[m_pos] - (-25.0)))))
 
     def _paired_diff(m_a: Dict[str, List[float]], m_b: Dict[str, List[float]]) -> List[float]:
         common = sorted(set(m_a) & set(m_b))
@@ -308,7 +321,7 @@ def main() -> None:
         return _cluster_ci(d)
 
     out = {
-        "schema": "w3_public_heldout_results/0.1",
+        "schema": "w3_public_heldout_results/0.2",
         "declaration_sha256": decl_sha,
         "vocadito_heldout_note_f1_15_singers": {
             "n_singers": len(a1_a2_all),
@@ -321,27 +334,46 @@ def main() -> None:
                 "pyin2048_minus_pyin4096": _paired_diff(nf1_all["pyin_2048"], nf1_all["pyin_4096"]),
             },
         },
-        "vocadito_pristine_9_singers_sensitivity": {
-            "n_singers": len(a1_a2_pristine),
-            "human_a1_vs_a2_ceiling": _cluster_ci(a1_a2_pristine),
-            "methods": {k: _cluster_ci(v) for k, v in nf1_pristine.items()},
+        "vocadito_nonprobe_12_tracks_11_singers": {
+            "n_singers": len(a1_a2_nonprobe_tracks),
+            "human_a1_vs_a2_ceiling": _cluster_ci(a1_a2_nonprobe_tracks),
+            "methods": {k: _cluster_ci(v) for k, v in nf1_nonprobe_tracks.items()},
             "diffs": {
-                "studio_v1_minus_pesto": _paired_diff(nf1_pristine["studio_v1"], nf1_pristine["pesto_notes_from_track"]),
-                "studio_v1_minus_heuristic": _paired_diff(nf1_pristine["studio_v1"], nf1_pristine["heuristic_05_5"]),
+                "studio_v1_minus_pesto": _paired_diff(nf1_nonprobe_tracks["studio_v1"], nf1_nonprobe_tracks["pesto_notes_from_track"]),
+                "studio_v1_minus_heuristic": _paired_diff(nf1_nonprobe_tracks["studio_v1"], nf1_nonprobe_tracks["heuristic_05_5"]),
+            },
+        },
+        "vocadito_strict_untouched_9_singers": {
+            "n_singers": len(a1_a2_strict_singers),
+            "human_a1_vs_a2_ceiling": _cluster_ci(a1_a2_strict_singers),
+            "methods": {k: _cluster_ci(v) for k, v in nf1_strict_singers.items()},
+            "diffs": {
+                "studio_v1_minus_pesto": _paired_diff(nf1_strict_singers["studio_v1"], nf1_strict_singers["pesto_notes_from_track"]),
+                "studio_v1_minus_heuristic": _paired_diff(nf1_strict_singers["studio_v1"], nf1_strict_singers["heuristic_05_5"]),
             },
         },
         "r2_3arm_public_heldout_stratified": {
-            "n_singers_total": len(set(r2_pos_mae["bpdr"])),
-            "arms_positive_mae_cents": {arm: _cluster_ci(r2_pos_mae[arm]) for arm in ("augmentation_only", "frame_only", "bpdr")},
+            "n_singers_total": len(set(r2_pos_mae["parselmouth"]["bpdr"])),
             "arms_original_harm_mae_cents": {arm: _cluster_ci(r2_orig_mae[arm]) for arm in ("augmentation_only", "frame_only", "bpdr")},
-            "paired_positive_diffs": {
-                "bpdr_minus_augmentation_only": _paired_diff(r2_pos_mae["bpdr"], r2_pos_mae["augmentation_only"]),
-                "bpdr_minus_frame_only": _paired_diff(r2_pos_mae["bpdr"], r2_pos_mae["frame_only"]),
-            },
             "paired_original_harm_diffs": {
                 "bpdr_minus_augmentation_only": _paired_diff(r2_orig_mae["bpdr"], r2_orig_mae["augmentation_only"]),
                 "bpdr_minus_frame_only": _paired_diff(r2_orig_mae["bpdr"], r2_orig_mae["frame_only"]),
             },
+            "parselmouth_rendered": {
+                "arms_positive_mae_cents": {arm: _cluster_ci(r2_pos_mae["parselmouth"][arm]) for arm in ("augmentation_only", "frame_only", "bpdr")},
+                "paired_positive_diffs": {
+                    "bpdr_minus_augmentation_only": _paired_diff(r2_pos_mae["parselmouth"]["bpdr"], r2_pos_mae["parselmouth"]["augmentation_only"]),
+                    "bpdr_minus_frame_only": _paired_diff(r2_pos_mae["parselmouth"]["bpdr"], r2_pos_mae["parselmouth"]["frame_only"]),
+                },
+            },
+            "librosa_rendered_control": {
+                "arms_positive_mae_cents": {arm: _cluster_ci(r2_pos_mae["librosa"][arm]) for arm in ("augmentation_only", "frame_only", "bpdr")},
+                "paired_positive_diffs": {
+                    "bpdr_minus_augmentation_only": _paired_diff(r2_pos_mae["librosa"]["bpdr"], r2_pos_mae["librosa"]["augmentation_only"]),
+                    "bpdr_minus_frame_only": _paired_diff(r2_pos_mae["librosa"]["bpdr"], r2_pos_mae["librosa"]["frame_only"]),
+                },
+            },
+            "interpretation": "All 3 R2 arms fail practically on held-out +25 c shifts (~24-25 c MAE) and triple original-audio harm (3.38-3.77 c vs 1.00-1.19 c dev). BPDR has a tiny statistically nonzero edge (<1.2 c, practically negligible).",
         },
     }
     out_path = OUT_DIR / "w3_public_heldout_results.json"
