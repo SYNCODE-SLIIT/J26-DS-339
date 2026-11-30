@@ -343,6 +343,7 @@ def select_questions(
     eig_floor: float = 0.0,
     seed: int = 339,
     pitch_budget: int = 1,
+    tau: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
     """Select up to min(k, max_k) clarification questions under the chosen strategy.
 
@@ -369,7 +370,8 @@ def select_questions(
     if strategy == "stopping_rule":
         # Boundary questions only: tau_pitch is not fitted (pitch p is calibrated on injected errors; waits for R-4).
         scored = [(stopping_rule_score(c["p_split"]), c) for c in cands if c.get("factor") == "boundary" and "p_split" in c]
-        asked = [(s, c) for s, c in scored if s >= STOPPING_RULE_TAU_BOUNDARY]
+        tau_eff = STOPPING_RULE_TAU_BOUNDARY if tau is None else float(tau)
+        asked = [(s, c) for s, c in scored if s >= tau_eff]
         asked.sort(key=lambda sc: (-sc[0], abs(float(sc[1]["p_split"]) - 0.5), float(sc[1].get("boundary_s", sc[1].get("start_s", 0.0)))))
         chosen = [c for _, c in asked[:k_eff]]
         chosen.sort(key=lambda c: c.get("start_s", c.get("boundary_s", 0.0)))

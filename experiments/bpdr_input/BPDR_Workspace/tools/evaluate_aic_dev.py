@@ -32,6 +32,9 @@ from tools.benchmark_studio_vocadito import load_vocadito_windows, note_f1, note
 OUT_DIR = WS / "results" / "studio" / "aic"
 V64_DIR = WS / "results" / "transformer_usability" / "2026-11-04_v64_reliable_melodic_pairs"
 K_GRID = [0, 1, 2, 3, 4, 5]
+ONSET_TOL = 0.050  # frozen spec v2.3: one onset tolerance for labels, answers and scoring
+FROZEN_PATH = WS / "debate_room" / "FROZEN_voi_v2_3.json"
+T2_LOG_PATH = WS / "debate_room" / "T2_RUN_LOG.json"
 STRATEGIES = ["none", "random", "lowest_confidence", "eig", "stopping_rule"]
 PAIRED_K = [3, 5]
 # Simulated noisy listener: probability that a pitch answer is wrong (matches qe.LISTENER_FLIP_EPS).
@@ -136,13 +139,13 @@ def _apply_boundary_answers(base_peaks: List[float], selected_qs: List[Dict[str,
     peaks = sorted(float(p) for p in base_peaks)
     for q in selected_qs:
         tb = float(q["boundary_s"])
-        is_true_split = bool(len(user_onsets) > 0 and np.min(np.abs(user_onsets - tb)) <= 0.060)
+        is_true_split = bool(len(user_onsets) > 0 and np.min(np.abs(user_onsets - tb)) <= ONSET_TOL)
         if is_true_split:
             if not any(abs(p - tb) <= 0.045 for p in peaks):
                 peaks.append(tb)
                 peaks.sort()
         else:
-            peaks = [p for p in peaks if abs(p - tb) > 0.060]
+            peaks = [p for p in peaks if abs(p - tb) > ONSET_TOL]
     return peaks
 
 
@@ -207,7 +210,7 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
 
         for c in b_cands:
             tb = float(c["boundary_s"])
-            y_true = 1.0 if (len(a1_onsets) > 0 and np.min(np.abs(a1_onsets - tb)) <= 0.060) else 0.0
+            y_true = 1.0 if (len(a1_onsets) > 0 and np.min(np.abs(a1_onsets - tb)) <= ONSET_TOL) else 0.0
             b_cal_records.append({
                 "singer": w["person"],
                 "raw_p": float(c["raw_p_model"]),
@@ -280,7 +283,8 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
     def _run_boundary(user_mode: str, strat: str, k: int, cand_key: str) -> Tuple[List[Tuple[str, float]], List[Tuple[str, float]], List[Tuple[str, float]]]:
         nf1_t, of1_t, q_t = [], [], []
         for idx_w, pw in enumerate(prepared_windows):
-            sel = qe.select_questions(pw[cand_key], k=k, max_k=max(5, k), strategy=strat, seed=RNG_SEED + idx_w)
+            tau_kw = {"tau": FROZEN_FOLD_TAUS[pw["singer"]]} if strat == "stopping_rule" else {}
+            sel = qe.select_questions(pw[cand_key], k=k, max_k=max(5, k), strategy=strat, seed=RNG_SEED + idx_w, **tau_kw)
             user_ons = pw["a1_onsets"] if user_mode == "oracle_A1" else pw["a2_onsets"]
             new_peaks = _apply_boundary_answers(pw["base_peaks"], sel, user_ons)
             ndicts = boundary.notes_from_track_with_boundary_hints(pw["trk_p"], {"peaks_s": new_peaks}, end_s=pw["dur"], sr=E.SR)
@@ -349,7 +353,7 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
         "curves_default_selection": curves_default_selection,
         "paired_eig_comparisons_note_f1": paired,
         "t2_stopping_rule_endpoint_b": {
-            "spec": "FROZEN_voi_v2_2 (tau_boundary=0.21332, oracle_A1 answers, scored vs mean(A1, A2), K<=3)",
+            "spec": "FROZEN_voi_v2_3 (per-fold tau, 50 ms, oracle_A1 answers, scored vs mean(A1, A2), K<=3); single T2 run per frozen hash",
             "delta_note_f1_stopping_minus_lowest_conf_k3": _paired_ci(raw_tuples[("oracle_A1", "stopping_rule", 3)], raw_tuples[("oracle_A1", "lowest_confidence", 3)]),
             "delta_questions_lowest_conf_minus_stopping_k3": _paired_ci(raw_q_tuples[("oracle_A1", "lowest_confidence", 3)], raw_q_tuples[("oracle_A1", "stopping_rule", 3)]),
             "non_inferior_gt_minus_0_01": bool(_paired_ci(raw_tuples[("oracle_A1", "stopping_rule", 3)], raw_tuples[("oracle_A1", "lowest_confidence", 3)])[1] > -0.01),
@@ -551,7 +555,36 @@ def evaluate_v64_pitch_and_do_no_harm() -> Dict[str, Any]:
     }
 
 
+def _file_sha(p: Path) -> str:
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def _frozen_guard() -> Dict[str, Any]:
+    """Refuse to run unless the frozen files are unchanged, and refuse a second T2 run for the same freeze."""
+    frozen = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
+    live = {
+        "spec_sha256": _file_sha(WS / "debate_room" / "VOI_SPEC_DRAFT.md"),
+        "script_sha256": _file_sha(WS / "debate_room" / "voi_dev_fit.py"),
+        "results_sha256": _file_sha(WS / "debate_room" / "voi_dev_fit.json"),
+        "t2_code_sha256": _file_sha(Path(__file__)),
+        "question_engine_sha256": _file_sha(WS / "source" / "bpdr_input" / "studio" / "question_engine.py"),
+    }
+    bad = [k for k, v in live.items() if frozen["files"].get(k) != v]
+    if bad:
+        raise SystemExit(f"FREEZE VIOLATED: {bad} differ from {FROZEN_PATH.name}; T2 not run.")
+    run_hash = hashlib.sha256(json.dumps(live, sort_keys=True).encode()).hexdigest()
+    log = json.loads(T2_LOG_PATH.read_text(encoding="utf-8")) if T2_LOG_PATH.exists() else {"runs": []}
+    if any(r["run_hash"] == run_hash for r in log["runs"]):
+        raise SystemExit(f"T2 ALREADY RUN for freeze {run_hash[:12]}; a second run needs a new frozen hash.")
+    log["runs"].append({"run_hash": run_hash, "started_utc": __import__("datetime").datetime.utcnow().isoformat() + "Z", "files": live})
+    T2_LOG_PATH.write_text(json.dumps(log, indent=2), encoding="utf-8")
+    return frozen
+
+
 def main():
+    global FROZEN_FOLD_TAUS
+    frozen = _frozen_guard()
+    FROZEN_FOLD_TAUS = {k: float(v) for k, v in frozen["frozen_block"]["tau_boundary_per_fold"].items()}
     decl_path, decl_sha = write_declaration()
     print(f"Declaration written: {decl_path} (sha256={decl_sha[:12]}...)", flush=True)
 
