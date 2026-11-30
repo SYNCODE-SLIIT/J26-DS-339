@@ -73,8 +73,8 @@ CLAIMS_LEDGER = {
         },
         {
             "claim": "Praat/Parselmouth TD-PSOLA span repair (R-4) and AIC v0.3 development simulation",
-            "evidence": "R-4 on 21 Vocadito dev files (219 spans): Parselmouth TD-PSOLA applied 201/219 spans with 1.67 c [1.28, 2.20] independent YIN shift error and 0.0 outside-region sample diff. AIC v0.3 removes the retracted 7.47 c constant (uses 1.67 c), scores boundary Note F1 symmetrically vs mean(A1, A2), and evaluates FROZEN_voi_v2_2 stopping_rule (tau = 0.21332).",
-            "limit": "Simulated users only; human pilot and blinded listening deferred while ethics is parked. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
+            "evidence": "R-4 on 21 Vocadito dev files (219 spans): Parselmouth TD-PSOLA applied 201/219 spans with 1.67 c [1.28, 2.20] independent YIN shift error and 0.0 outside-region sample diff. AIC v0.3 removes the retracted 7.47 c constant (uses 1.67 c), scores boundary Note F1 symmetrically vs mean(A1, A2), and runs the frozen v2.3 stopping_rule once (50 ms, per-fold tau): at K=3 it asks 1.89 questions per window instead of 3.00 (reduction 1.11 [0.64, 1.56]) for a Note F1 change of -0.0040 [-0.0083, -0.0005]; the non-inferiority bound (-0.01) is met only narrowly. The earlier v2.2 T2 run is void.",
+            "limit": "Development windows only (Vocadito, 14 singers, selection-contaminated), oracle listener who never errs, scored against mean(A1, A2). The Note F1 loss is real (about 45% of the K=3 gain; 56% of the gain is kept). It is lowest-confidence plus a 10% false-ask threshold (about 20% recall of true boundaries), so no value-of-information claim, and no claim about real users, harm, or pitch questions. Human pilot and blinded listening deferred while ethics is parked. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
         },
     ],
     "do_not_claim": [
