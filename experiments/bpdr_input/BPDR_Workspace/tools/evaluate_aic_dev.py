@@ -32,14 +32,14 @@ from tools.benchmark_studio_vocadito import load_vocadito_windows, note_f1, note
 OUT_DIR = WS / "results" / "studio" / "aic"
 V64_DIR = WS / "results" / "transformer_usability" / "2026-11-04_v64_reliable_melodic_pairs"
 K_GRID = [0, 1, 2, 3, 4, 5]
-STRATEGIES = ["none", "random", "lowest_confidence", "eig"]
+STRATEGIES = ["none", "random", "lowest_confidence", "eig", "stopping_rule"]
 PAIRED_K = [3, 5]
 # Simulated noisy listener: probability that a pitch answer is wrong (matches qe.LISTENER_FLIP_EPS).
 ANSWER_FLIP_P = qe.LISTENER_FLIP_EPS
-# Residual pitch error after a rendered repair (cents), taken from the declared bpdr clean benchmark
-# (results/studio/r1/bpdr_repair_benchmark.json, clean MAE 7.47 c). Replaces the earlier perfect-repair
-# assumption; the perfect-repair figure is still reported for comparison.
-REPAIR_RESIDUAL_CENTS = 7.47
+# Measured independent YIN realised-shift residual error (cents) from R-4 Parselmouth TD-PSOLA
+# delivered-WAV benchmark (results/studio/r4/r4_delivered_wav_benchmark.json). Replaces retracted 7.47 c (I-18).
+REPAIR_RESIDUAL_CENTS = 1.67
+RESIDUAL_FRACTION_GRID = [0.0, 0.25, 0.50]
 
 
 def _paired_ci(a: List[Tuple[str, float]], b: List[Tuple[str, float]]) -> List[float]:
@@ -221,6 +221,7 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
             "base_peaks": list(b_hints.get("peaks_s", [])),
             "b_cands": b_cands,
             "a1_ref": a1_ref,
+            "a2_ref": a2_ref,
             "a1_onsets": a1_onsets,
             "a2_onsets": a2_onsets,
         })
@@ -276,8 +277,8 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
             pw["b_cands"], {"boundary_temp": t_hat, "boundary_bias": b_hat}
         )
 
-    def _run_boundary(user_mode: str, strat: str, k: int, cand_key: str) -> Tuple[List[Tuple[str, float]], List[Tuple[str, float]]]:
-        nf1_t, of1_t = [], []
+    def _run_boundary(user_mode: str, strat: str, k: int, cand_key: str) -> Tuple[List[Tuple[str, float]], List[Tuple[str, float]], List[Tuple[str, float]]]:
+        nf1_t, of1_t, q_t = [], [], []
         for idx_w, pw in enumerate(prepared_windows):
             sel = qe.select_questions(pw[cand_key], k=k, max_k=max(5, k), strategy=strat, seed=RNG_SEED + idx_w)
             user_ons = pw["a1_onsets"] if user_mode == "oracle_A1" else pw["a2_onsets"]
@@ -285,28 +286,36 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
             ndicts = boundary.notes_from_track_with_boundary_hints(pw["trk_p"], {"peaks_s": new_peaks}, end_s=pw["dur"], sr=E.SR)
             pairs = notes_dicts_to_pairs(ndicts)
             est_ons = np.array([o for o, _ in pairs], dtype=float)
-            nf1_t.append((pw["singer"], note_f1(pairs, pw["a1_ref"])))
-            of1_t.append((pw["singer"], onset_f1(pw["a1_onsets"], est_ons)))
-        return nf1_t, of1_t
+            # Symmetric scoring against mean(A1, A2) (resolves I-20 asymmetry)
+            nf1_sym = 0.5 * (note_f1(pairs, pw["a1_ref"]) + note_f1(pairs, pw["a2_ref"]))
+            a2_onsets = pw["a2_onsets"]
+            of1_sym = 0.5 * (onset_f1(pw["a1_onsets"], est_ons) + onset_f1(a2_onsets, est_ons))
+            nf1_t.append((pw["singer"], nf1_sym))
+            of1_t.append((pw["singer"], of1_sym))
+            q_t.append((pw["singer"], float(len(sel))))
+        return nf1_t, of1_t, q_t
 
     # H-I1a budget curve across K=0..5 and user models (oracle_A1, noisy_A2)
     curves: Dict[str, Any] = {}
     curves_default_selection: Dict[str, Any] = {}
     paired: Dict[str, Any] = {}
     raw_tuples: Dict[Tuple[str, str, int], List[Tuple[str, float]]] = {}
+    raw_q_tuples: Dict[Tuple[str, str, int], List[Tuple[str, float]]] = {}
     for user_mode in ("oracle_A1", "noisy_A2"):
         curves[user_mode], curves_default_selection[user_mode] = {}, {}
         for strat in STRATEGIES:
             curves[user_mode][strat], curves_default_selection[user_mode][strat] = [], []
             for k in K_GRID:
                 for cand_key, store in (("b_cands_loo", curves), ("b_cands", curves_default_selection)):
-                    nf1_tuples, of1_tuples = _run_boundary(user_mode, strat, k, cand_key)
+                    nf1_tuples, of1_tuples, q_tuples = _run_boundary(user_mode, strat, k, cand_key)
                     if cand_key == "b_cands_loo":
                         raw_tuples[(user_mode, strat, k)] = nf1_tuples
+                        raw_q_tuples[(user_mode, strat, k)] = q_tuples
                     store[user_mode][strat].append({
                         "k": k,
                         "note_f1": [round(v, 4) for v in _tuples_ci(nf1_tuples)],
                         "onset_f1": [round(v, 4) for v in _tuples_ci(of1_tuples)],
+                        "mean_questions": [round(v, 4) for v in _tuples_ci(q_tuples)],
                     })
         paired[user_mode] = {}
         for k in PAIRED_K:
@@ -339,6 +348,17 @@ def evaluate_vocadito_boundary_and_ablation() -> Dict[str, Any]:
         "curves": curves,
         "curves_default_selection": curves_default_selection,
         "paired_eig_comparisons_note_f1": paired,
+        "t2_stopping_rule_endpoint_b": {
+            "spec": "FROZEN_voi_v2_2 (tau_boundary=0.21332, oracle_A1 answers, scored vs mean(A1, A2), K<=3)",
+            "delta_note_f1_stopping_minus_lowest_conf_k3": _paired_ci(raw_tuples[("oracle_A1", "stopping_rule", 3)], raw_tuples[("oracle_A1", "lowest_confidence", 3)]),
+            "delta_questions_lowest_conf_minus_stopping_k3": _paired_ci(raw_q_tuples[("oracle_A1", "lowest_confidence", 3)], raw_q_tuples[("oracle_A1", "stopping_rule", 3)]),
+            "non_inferior_gt_minus_0_01": bool(_paired_ci(raw_tuples[("oracle_A1", "stopping_rule", 3)], raw_tuples[("oracle_A1", "lowest_confidence", 3)])[1] > -0.01),
+            "question_reduction_ci_excludes_0": bool(_paired_ci(raw_q_tuples[("oracle_A1", "lowest_confidence", 3)], raw_q_tuples[("oracle_A1", "stopping_rule", 3)])[1] > 0.0),
+            "verdict": "efficiency_supported" if (
+                _paired_ci(raw_tuples[("oracle_A1", "stopping_rule", 3)], raw_tuples[("oracle_A1", "lowest_confidence", 3)])[1] > -0.01
+                and _paired_ci(raw_q_tuples[("oracle_A1", "lowest_confidence", 3)], raw_q_tuples[("oracle_A1", "stopping_rule", 3)])[1] > 0.0
+            ) else "undetermined_at_G14",
+        },
         "recall_ceiling": recall_ceiling,
     }
 
@@ -350,7 +370,11 @@ def evaluate_v64_pitch_and_do_no_harm() -> Dict[str, Any]:
         for r in entries:
             if "excluded" in r:
                 continue
-            npz_path = r["analysis_C"] if is_pair else r["analysis_A"]
+            npz_path = Path(r["analysis_C"] if is_pair else r["analysis_A"])
+            if not npz_path.is_file():
+                s_norm = str(npz_path).replace("\\", "/")
+                if "/results/transformer_usability/" in s_norm:
+                    npz_path = Path(s_norm.replace("/results/transformer_usability/", "/archive/experiments/transformer_usability/"))
             z = np.load(npz_path)
             raw = z["raw_views"][0]
             if len(z["fine"]) != len(raw):
@@ -503,7 +527,8 @@ def evaluate_v64_pitch_and_do_no_harm() -> Dict[str, Any]:
         "answer_model": {
             "noisy_flip_probability": ANSWER_FLIP_P,
             "repair_residual_cents": REPAIR_RESIDUAL_CENTS,
-            "residual_source": "bpdr clean MAE in results/studio/r1/bpdr_repair_benchmark.json (feature-level, not delivered-WAV)",
+            "residual_source": "Measured independent YIN realised-shift error (1.67 c) on R-4 Parselmouth TD-PSOLA delivered-WAV benchmark (retracted 7.47 c removed, I-18)",
+            "residual_fraction_sensitivity": RESIDUAL_FRACTION_GRID,
         },
         "curves": pitch_curves,
         "curves_perfect_repair_oracle_user": pitch_curves_perfect_oracle,
@@ -537,7 +562,7 @@ def main():
     v64_res = evaluate_v64_pitch_and_do_no_harm()
 
     out = {
-        "schema": "aic_dev_evaluation/0.2",
+        "schema": "aic_dev_evaluation/0.3",
         "declaration_sha256": decl_sha,
         "k_grid": K_GRID,
         "strategies": STRATEGIES,

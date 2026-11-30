@@ -121,6 +121,13 @@ def prepare(path, outdir, intent="unsure", with_pyin=True, clip_limit=0.02, min_
     result["selector"] = selector
     result["cleaned_candidate_used"] = use_clean
 
+    if use_clean and speech.speech_likeness(trk_p)["looks_like_speech"] and intent != "sung":
+        result.update(status="RERECORD_REQUIRED",
+                      reasons=["No steady melodic pitch after noise reduction (speech or non-melodic noise)."],
+                      guidance=["Hum or sing held notes closer to the microphone in a quieter room."])
+        result["speech_detected"] = True
+        return result
+
     if trk_p["voiced"].mean() < min_voiced:
         gaps = _unvoiced_spans(trk_p)
         result.update(status="RERECORD_REQUIRED",

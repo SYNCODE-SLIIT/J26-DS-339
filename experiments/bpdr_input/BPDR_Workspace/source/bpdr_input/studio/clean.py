@@ -28,7 +28,7 @@ def spectral_gate(x, sr=SR, quiet_fraction=0.15, over=1.5, floor=0.10, noise=Non
     return normalize(y)
 
 
-def choose(original_track, cleaned_track, min_conf_gain=0.01, max_pitch_shift_c=25.0, max_voicing_loss=0.05):
+def choose(original_track, cleaned_track, min_conf_gain=0.01, max_pitch_shift_c=25.0, max_voicing_loss=0.05, min_orig_voiced=0.05):
     """Select the cleaned candidate only when PESTO evidence improves AND pitch/voicing are preserved.
 
     Uses only input/output acoustics (no clean reference, no labels). Returns (use_cleaned, evidence).
@@ -39,13 +39,13 @@ def choose(original_track, cleaned_track, min_conf_gain=0.01, max_pitch_shift_c=
     both = vo & vc
     conf_o = float(original_track["conf"][:n][vo].mean()) if vo.any() else 0.0
     conf_c = float(cleaned_track["conf"][:n][vc].mean()) if vc.any() else 0.0
-    if both.sum() >= 5:
+    if both.sum() >= 5 and float(vo.mean()) >= min_orig_voiced:
         shift = np.abs(1200 * np.log2(cleaned_track["f0"][:n][both] / original_track["f0"][:n][both]))
         median_shift = float(np.median(shift))
     else:
         median_shift = float("inf")
     voicing_loss = float(max(0.0, vo.mean() - vc.mean()))
-    use = (conf_c - conf_o >= min_conf_gain) and median_shift <= max_pitch_shift_c and voicing_loss <= max_voicing_loss
+    use = (float(vo.mean()) >= min_orig_voiced) and (conf_c - conf_o >= min_conf_gain) and median_shift <= max_pitch_shift_c and voicing_loss <= max_voicing_loss
     return bool(use), {"confidence_original": conf_o, "confidence_cleaned": conf_c,
                        "median_pitch_shift_cents": median_shift, "voicing_loss": voicing_loss,
                        "thresholds": {"min_conf_gain": min_conf_gain, "max_pitch_shift_c": max_pitch_shift_c,

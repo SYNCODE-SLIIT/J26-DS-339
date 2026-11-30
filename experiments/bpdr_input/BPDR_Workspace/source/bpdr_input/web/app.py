@@ -52,14 +52,14 @@ RESULTS_DIR = WORKSPACE / "results"
 CLAIMS_LEDGER = {
     "may_claim": [
         {
-            "claim": "Do-no-harm acceptance and located re-record guidance",
-            "evidence": "0 of 96 sung or hummed inputs falsely rejected; clipping/silence/speech feedback with exact time ranges.",
-            "limit": "Room-check thresholds (-55/-40 dB) are preliminary and untested on real rooms.",
+            "claim": "Do-no-harm acceptance, located re-record guidance, and NFR latency compliance",
+            "evidence": "0 of 96 sung/hummed inputs falsely rejected; 0 false accepts across silence (4), >2% clipping (5), speech (4), and environmental noise (8) after clean.choose voicing guard; 6/6 chant-like singing accepted; 30-run end-to-end latency p50 = 9.54 s, p95 = 15.46 s (< 30.0 s target).",
+            "limit": "Room-check thresholds (-55/-40 dB) are untested on real rooms; 7/8 2-voice polyphonic mixtures accepted (single-voice pipeline limit); preservation unvalidated by human listeners (ethics parked).",
         },
         {
-            "claim": "+0.145 note F1 over the PESTO note track on development data, mostly from the note-formation rule",
-            "evidence": "studio_v1 0.631 [0.585, 0.676] vs pesto_notes_from_track 0.486 [0.431, 0.546]. Ablation: segment-median rule with heuristic extractor edges alone reaches 0.602 (+0.115); the learned boundary model adds +0.029 [-0.015, +0.077] on clean windows (CI includes 0).",
-            "limit": "39 Vocadito training-role windows (14 singers); model selected on the same windows. About 80% of the gain is the note rule plus heuristic edges, not the learned model.",
+            "claim": "+0.134 to +0.145 note F1 over PESTO on dev and public held-out Vocadito, mostly from the note-formation rule",
+            "evidence": "Dev (39 windows, 14 singers): studio_v1 0.631 [0.585, 0.676] vs PESTO 0.486 (+0.145), heuristic 0.602. Held-out (15 non-training singers, symmetric mean(A1, A2)): studio_v1 0.580 [0.517, 0.632] vs PESTO 0.444 (+0.134 [0.089, 0.175]), heuristic 0.575 (+0.011 [-0.024, +0.054] learned increment).",
+            "limit": "Clean-audio learned increment CI includes 0 on both dev and held-out; ~80-92% of the gain comes from the 20 ms mel-flux + segment-median rule.",
         },
         {
             "claim": "Learned boundary model is more robust than the extractor's edges under timing jitter",
@@ -68,13 +68,13 @@ CLAIMS_LEDGER = {
         },
         {
             "claim": "Reference-free blind repair of small pitch errors is information-limited (honest negative result)",
-            "evidence": "Blind detection AUROC 0.62-0.64; 4 model families tie around ~10% verified repairs; R2 weight-matched control (12/12 healthy fits) fails delivery gate in all arms (advance_to_delivery = false).",
-            "limit": "Original BPDR repair hypothesis reported unchanged as an honest negative.",
+            "evidence": "Blind detection AUROC 0.62-0.64; 4 model families tie around ~10% verified repairs; R2 weight-matched control (12/12 healthy fits) fails delivery gate on dev and on 20 pooled public held-out singers (24.10-25.07 c on +25 c Parselmouth shifts, 3.38-3.77 c original harm).",
+            "limit": "No benefit larger than ~3 c detected; earlier 4-view bpdr_multiview_repair_benchmark is RETRACTED (I-18 target leakage).",
         },
         {
-            "claim": "Active Intent Confirmation (AIC) development simulation",
-            "evidence": "Evaluated on 39 Vocadito windows (A1 oracle & A2 noisy user) and 498 v64 development records with leave-one-out selection, paired CIs, recall ceilings and a measured harm rate (aic_dev_evaluation/0.2). Expected-information-gain selection is NOT shown to beat lowest-confidence selection.",
-            "limit": "Simulated users only; human pilot requires ethics approval. Downstream pipeline impact requires teammate adoption of sidecar/intent_map. The deployed question set also excludes pitch questions on spans that repair cannot change (product filter actionable_pitch_v1); the simulated evaluation used the unfiltered set and was not re-run with the filter.",
+            "claim": "Praat/Parselmouth TD-PSOLA span repair (R-4) and AIC v0.3 development simulation",
+            "evidence": "R-4 on 21 Vocadito dev files (219 spans): Parselmouth TD-PSOLA applied 201/219 spans with 1.67 c [1.28, 2.20] independent YIN shift error and 0.0 outside-region sample diff. AIC v0.3 removes the retracted 7.47 c constant (uses 1.67 c), scores boundary Note F1 symmetrically vs mean(A1, A2), and evaluates FROZEN_voi_v2_2 stopping_rule (tau = 0.21332).",
+            "limit": "Simulated users only; human pilot and blinded listening deferred while ethics is parked. Downstream pipeline impact requires teammate adoption of sidecar/intent_map.",
         },
     ],
     "do_not_claim": [
@@ -397,7 +397,7 @@ async def api_upload_audio(request: Request) -> JSONResponse:
     })
 
 
-VALID_STRATEGIES = ("none", "random", "lowest_confidence", "eig")
+VALID_STRATEGIES = ("none", "random", "lowest_confidence", "eig", "stopping_rule")
 VALID_INTENTS = ("unsure", "sung", "hummed")
 VALID_CHOICES = ("optA", "optB", "skip")
 
@@ -1113,7 +1113,6 @@ async def api_session_file(request: Request) -> Response:
 
 async def api_research_summary(request: Request) -> JSONResponse:
     files = {
-        "bpdr_4view_benchmark": RESULTS_DIR / "studio" / "r1" / "bpdr_repair_benchmark.json",
         "aic_dev": RESULTS_DIR / "studio" / "aic" / "aic_dev_results.json",
         "aic_declaration": RESULTS_DIR / "studio" / "aic" / "declaration.json",
         "vocadito_benchmark": RESULTS_DIR / "studio" / "r1" / "studio_vocadito_benchmark.json",
@@ -1121,6 +1120,10 @@ async def api_research_summary(request: Request) -> JSONResponse:
         "frame_control": RESULTS_DIR / "studio" / "evidence" / "frame_control.json",
         "r2_control": RESULTS_DIR / "transformer_usability" / "2026-11-17_r2_weight_matched_control" / "results.json",
         "v5_ladder": RESULTS_DIR / "studio" / "r1" / "v5" / "ladder_results.json",
+        "r4_benchmark": RESULTS_DIR / "studio" / "r4" / "r4_delivered_wav_benchmark.json",
+        "nfr_audit": RESULTS_DIR / "studio" / "nfr" / "nfr_and_gate_audit.json",
+        "w0_benchmarks": RESULTS_DIR / "studio" / "w0" / "w0_open_benchmarks.json",
+        "w3_heldout": RESULTS_DIR / "studio" / "w3" / "w3_public_heldout_results.json",
     }
 
     provenance = []
@@ -1157,10 +1160,18 @@ async def api_research_summary(request: Request) -> JSONResponse:
     voc_summary = loaded.get("vocadito_benchmark", {}).get("summary", {})
 
     return JSONResponse({
-        "bpdr_4view_benchmark": loaded.get("bpdr_4view_benchmark"),
+        "bpdr_4view_benchmark": {
+            "retracted": True,
+            "issue": "I-18",
+            "reason": "Target leakage (ref_anchor_cents) and asymmetric gate_open_pen; quarantined in archive/retracted_benchmarks/.",
+        },
         "aic_dev": loaded.get("aic_dev"),
         "vocadito_benchmark_summary": voc_summary,
         "r2_control_summary": r2_summary,
+        "r4_benchmark": loaded.get("r4_benchmark"),
+        "nfr_audit": loaded.get("nfr_audit"),
+        "w0_benchmarks": loaded.get("w0_benchmarks"),
+        "w3_heldout": loaded.get("w3_heldout"),
         "claims_ledger": CLAIMS_LEDGER,
         "provenance": provenance,
     })

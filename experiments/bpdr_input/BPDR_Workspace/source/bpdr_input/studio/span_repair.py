@@ -16,6 +16,24 @@ import numpy as np
 from . import evidence as E
 
 
+def _pitch_shift_parselmouth(seg_pad: np.ndarray, sr: int, shift_cents: float) -> np.ndarray:
+    """Shift pitch using Praat/Parselmouth TD-PSOLA (Proposal p. 26), preserving vocal formants."""
+    import parselmouth
+    from parselmouth.praat import call
+
+    snd = parselmouth.Sound(seg_pad.astype(np.float64), sampling_frequency=float(sr))
+    manip = call(snd, "To Manipulation", 0.01, 65.0, 800.0)
+    pt = call(manip, "Extract pitch tier")
+    n_pts = int(call(pt, "Get number of points"))
+    if n_pts == 0:
+        raise RuntimeError("No voiced pitch-tier points for TD-PSOLA")
+    factor = float(2.0 ** (float(shift_cents) / 1200.0))
+    call(pt, "Multiply frequencies", snd.xmin, snd.xmax, factor)
+    call([manip, pt], "Replace pitch tier")
+    resynth = call(manip, "Get resynthesis (overlap-add)")
+    return np.asarray(resynth.values[0], dtype=np.float32)
+
+
 def _apply_span_pitch_shift(
     x: np.ndarray,
     sr: int,
@@ -23,6 +41,7 @@ def _apply_span_pitch_shift(
     end_s: float,
     shift_cents: float,
     fade_s: float = 0.025,
+    renderer: str = "parselmouth",
 ) -> np.ndarray:
     """Apply a bounded local pitch shift (in cents) to [start_s, end_s] with raised-cosine crossfades."""
     n_total = len(x)
@@ -32,18 +51,25 @@ def _apply_span_pitch_shift(
     if b - a < int(0.08 * sr) or abs(shift_cents) < 1.0:
         return x.copy()
 
-    # Extract with context padding to avoid STFT boundary transients
+    # Extract with context padding to avoid boundary transients
     a_pad = max(0, a - pad_samples)
     b_pad = min(n_total, b + pad_samples)
     seg_pad = x[a_pad:b_pad].astype(np.float32)
 
-    n_steps = float(shift_cents) / 100.0
-    # librosa 1.0 warns about n_fft/hop_length reaching its phase vocoder (they still size the STFT, so
-    # they must stay) and numba emits a harmless cast warning inside librosa; silence only those two.
-    with warnings.catch_warnings():
-        warnings.filterwarnings('ignore', message=r'.*parameter is deprecated as of 1\.0.*', category=FutureWarning)
-        warnings.filterwarnings('ignore', message=r'invalid value encountered in cast', category=RuntimeWarning)
-        shifted_pad = librosa.effects.pitch_shift(seg_pad, sr=sr, n_steps=n_steps, n_fft=1024, hop_length=256)
+    shifted_pad: Optional[np.ndarray] = None
+    if renderer == "parselmouth":
+        try:
+            shifted_pad = _pitch_shift_parselmouth(seg_pad, sr=sr, shift_cents=shift_cents)
+        except Exception:
+            shifted_pad = None
+    if shifted_pad is None:
+        n_steps = float(shift_cents) / 100.0
+        # librosa 1.0 warns about n_fft/hop_length reaching its phase vocoder (they still size the STFT, so
+        # they must stay) and numba emits a harmless cast warning inside librosa; silence only those two.
+        with warnings.catch_warnings():
+            warnings.filterwarnings('ignore', message=r'.*parameter is deprecated as of 1\.0.*', category=FutureWarning)
+            warnings.filterwarnings('ignore', message=r'invalid value encountered in cast', category=RuntimeWarning)
+            shifted_pad = librosa.effects.pitch_shift(seg_pad, sr=sr, n_steps=n_steps, n_fft=1024, hop_length=256)
     if len(shifted_pad) < len(seg_pad):
         shifted_pad = np.pad(shifted_pad, (0, len(seg_pad) - len(shifted_pad)))
     else:
@@ -79,6 +105,7 @@ def verify_and_apply_span_repairs(
     sr: int = E.SR,
     max_shift_cents: float = 35.0,
     tracker_fn=None,
+    renderer: str = "parselmouth",
 ) -> Dict[str, Any]:
     """Apply bounded pitch repair to approved FastTNet spans with post-render verification and rollback.
 
@@ -116,7 +143,8 @@ def verify_and_apply_span_repairs(
         if abs(shift) < 5.0:
             continue
         candidate_wav = _apply_span_pitch_shift(
-            candidate_wav, sr=sr, start_s=float(s["start_s"]), end_s=float(s["end_s"]), shift_cents=shift
+            candidate_wav, sr=sr, start_s=float(s["start_s"]), end_s=float(s["end_s"]),
+            shift_cents=shift, renderer=renderer,
         )
         planned_edits.append({
             "span_id": sid,
@@ -125,6 +153,7 @@ def verify_and_apply_span_repairs(
             "note_name": s["note_name"],
             "before_deviation_cents": float(s["tuning_adjusted_deviation_cents"]),
             "applied_shift_cents": round(shift, 2),
+            "renderer": renderer,
         })
 
     if not planned_edits:
@@ -205,6 +234,7 @@ def verify_and_apply_span_repairs(
         "applied_count": applied_count,
         "rolled_back_count": rolled_back_count,
         "edits": audit_rows,
+        "renderer": renderer,
         "status": "REPAIR_VERIFIED" if applied_count > 0 else "ROLLED_BACK_TO_ORIGINAL",
     }
 
