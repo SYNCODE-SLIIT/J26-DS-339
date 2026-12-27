@@ -1,0 +1,50 @@
+{
+ "contracts.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/contracts.py",
+  "source_sha256": "aced8ce5da254614e284e1174a612ba41164ea57bd8a73c403ad77cdd9bbe66c"
+ },
+ "decomposition.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/decomposition.py",
+  "source_sha256": "45f7c32f96ec5a60fc6a391d56952101efafbcac9907b7d0c64fc0ba4c147e87"
+ },
+ "gate.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/gate.py",
+  "source_sha256": "17d3b04bbb1ac0b4fe67a7ee07d46021266c39307a06e6351ddca55d3fc06fa5"
+ },
+ "preprocess.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/preprocess.py",
+  "source_sha256": "53bd6f2eaf8c38ce18290234db6b8f8aec251c7094e9850eb5945aa4d57a2199"
+ },
+ "note_repair.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/note_repair.py",
+  "source_sha256": "c8ec4b8120b7599ad67be879bf9c4e95b4f009da1a7437645eb55d33864d6e11"
+ },
+ "voice_kind.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/voice_kind.py",
+  "source_sha256": "a7ea6c9e6a72272308e2a18a32afbbc622cef968beafe0d36f66a89c8958f89e"
+ },
+ "hum_reader.py": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/hum_reader.py",
+  "source_sha256": "80035625ef0fb123322fec030faf889869b3afb27b0639d045f4567a1cca141b"
+ },
+ "voice_kind.json": {
+  "copied_from": "bpdr_sts/src/bpdr_sts/voice_kind.json",
+  "source_sha256": "0a6126aeb6d4a0d43d1e1dc6f685081370214ef3d30bd63c831a3b4abadf1acf"
+ },
+ "octave.py": {
+  "copied_from": "source/bpdr_input/studio/octave.py",
+  "source_sha256": "eb70d5c11f85fe31aa989dc796fc357d06fc8810aee7755b1238c3e4b533f6f9"
+ },
+ "finder 1 in note_finders.npz": {
+  "copied_from": "bpdr_sts/results/race/finder_1.pt",
+  "source_sha256": "e27ba419ce0f48e230ec7366d0219252ea78d822f13e882eb994f4f85105d636"
+ },
+ "finder 2 in note_finders.npz": {
+  "copied_from": "bpdr_sts/results/race/finder_2.pt",
+  "source_sha256": "e1d5f3f5be13e46ec4576f464e94014e516d1fc84332cd4cc6afd45c14eeb9d1"
+ },
+ "finder 3 in note_finders.npz": {
+  "copied_from": "bpdr_sts/results/race/finder_3.pt",
+  "source_sha256": "47ab4fbdd5831564a0dc10e21a46f6ad61a1eaf96ef2bcd4ff831f950768afe7"
+ }
+}

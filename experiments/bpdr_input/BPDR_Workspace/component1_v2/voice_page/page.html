@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Your tune</title>
+<style>
+:root{color-scheme:light dark;--page:#f6f5f2;--ink:#1d1c1a;--soft:#66635d;--line:#d9d6cf;--card:#fff;--go:#b3322b;--go-ink:#fff;--yes:#1f6b45;--yes-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#171614;--ink:#f1efea;--soft:#a9a59c;--line:#3b3934;--card:#211f1c;--go:#c9443c;--yes:#2b8558}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:460px;text-align:center}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}p{margin:0 0 20px;color:var(--soft)}
+button{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:56px;padding:0 20px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #3b82d6;outline-offset:3px}
+.rec{width:168px;height:168px;border-radius:50%;border:0;background:var(--go);color:var(--go-ink);font-size:1.15rem;margin:16px auto 20px;display:block}
+.rec.on{box-shadow:0 0 0 calc(4px + var(--level,0)*26px) color-mix(in srgb,var(--go) 28%,transparent)}
+.yes{background:var(--yes);color:var(--yes-ink);border-color:var(--yes)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}
+.link{border:0;background:none;min-height:44px;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px;font-size:1rem;padding:0 10px}
+audio{width:100%;margin-top:8px}.step{font-variant-numeric:tabular-nums}
+.wait{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:28px 0}.wait i{display:block;height:100%;width:35%;background:var(--ink);border-radius:3px;animation:go 1.6s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(186%)}}
+@media (prefers-reduced-motion:reduce){.wait i{animation:none;width:100%;opacity:.4}}
+@media (max-width:380px){.pair{grid-template-columns:1fr}}
+ul{text-align:left;margin:0 0 16px;padding-left:20px;color:var(--soft)}.one{text-align:left;margin:0 0 18px}.one b{display:block}a.btn{display:grid;place-items:center;border-radius:12px;min-height:56px;font-weight:600;text-decoration:none}
+main{max-width:520px}.wide{width:100%;margin-top:12px}canvas{width:100%;height:96px;display:block;border-radius:12px;background:var(--card);border:1px solid var(--line);margin:0 0 16px}canvas.tap{cursor:pointer}
+</style>
+</head>
+<body>
+<main aria-live="polite">
+  <section id="start"><h1>Sing or hum your tune</h1><p>Sing it, or just say the words. Go slowly, speak clearly and stay close to the microphone.</p>
+    <button class="rec" id="rec">Start</button><p id="time" class="step">Up to 20 seconds. It stays on this computer.</p>
+    <button class="link" id="pick">Use a sound file instead</button><input type="file" id="file" accept="audio/*" hidden></section>
+  <section id="busy" hidden><h1 id="busyt">Listening to your recording</h1><p id="busyp"></p><div class="wait"><i></i></div></section>
+  <section id="part" hidden><h1>We couldn't hear the tune clearly here</h1><p>Please hum just the coloured bit. You will hear the bit before it. Hum that too, keep going, and press Stop where the colour ends.</p>
+    <canvas id="pic" role="img" aria-label="Your recording. The coloured bit is the part to hum."></canvas>
+    <button class="rec" id="go">Listen, then hum</button><p id="gotime" class="step">We start recording when the sound stops.</p>
+    <div class="pair"><button id="fine">This part was fine</button><button id="toall">Hum the whole tune</button></div><button class="link" id="hearpart">Play this bit</button><button class="link" id="keep">Use my recording as it is</button></section>
+  <section id="check" hidden><h1>Does this sound right?</h1><p id="unsure" hidden>We are not sure it fits here. Please listen first.</p><p>Your hum is now in the coloured bit. The words there are gone.</p>
+    <canvas id="pic2" role="img" aria-label="Your recording with the new bit coloured."></canvas><audio id="try" controls></audio>
+    <button id="use" class="yes wide">Yes, use it</button><div class="pair"><button id="redo">Hum it again</button><button id="toall2">Hum the whole tune</button></div><button class="link" id="keep2">Go back to my recording</button></section>
+  <section id="all" hidden><h1 id="allt">Please hum the whole tune</h1><p id="allp"></p><button class="rec" id="rec2">Start</button><p id="time2" class="step">No words needed. "La la la" is fine too.</p>
+    <button id="ideas" class="wide" hidden>I can't hum it, give me ideas</button><button id="fine2" class="wide">My recording was fine</button><button class="link" id="keep3">Use my recording as it is</button></section>
+  <section id="choose" hidden><h1>Pick the one you like</h1><p id="chop"></p><div id="list"></div><button id="more" class="wide" hidden>Give me 3 more ideas</button><button id="humit" class="link" hidden>I want to hum it myself</button></section>
+  <section id="ready" hidden><h1>Your tune is ready</h1><p id="what"></p><ul id="warn" hidden></ul>
+    <div class="one"><b>Your version</b><audio id="after" controls></audio></div><div class="one"><b>What you recorded first</b><audio id="before" controls></audio></div>
+    <div id="point" hidden><p>Is a bit still wrong? Press it in the picture and hum it again.</p><canvas id="pic3" class="tap" role="img" aria-label="Your recording. Press a place to hum it again."></canvas></div>
+    <button id="first" class="wide" hidden>Use my first recording</button>
+    <div class="pair"><a class="btn yes" id="save" download="my_song.wav">Save my song</a><button id="again">Start again</button></div><a class="link" id="tune" download="accepted.wav">Save the file for the next step</a><button class="link" id="forget">Delete my recording</button></section>
+  <section id="oops" hidden><h1>Let's try again</h1><p id="why"></p><button id="again2" class="yes wide">Go on</button></section>
+</main>
+<script>
+const $ = i => document.getElementById(i), P = ['start','busy','part','check','all','choose','ready','oops'], LONGEST = 20, clip = new Audio();
+let id = null, rec = null, cur = null, back = null, opening = false;
+const show = s => { P.forEach(p => $(p).hidden = p !== s); document.querySelectorAll('audio').forEach(a => a.pause()); clip.pause(); const f = $(s).querySelector('h1'); f.tabIndex = -1; f.focus({preventScroll:true}); f.style.outline = 'none'; };
+const fail = (m, to) => { $('why').textContent = m; back = to || fresh; show('oops'); };
+const fresh = () => { id = cur = null; $('rec').textContent = 'Start'; $('time').textContent = 'Up to 20 seconds. It stays on this computer.'; show('start'); };
+const link = n => `/api/${id}/${n}.wav?${Date.now()}`, busy = (t, slow) => { $('busyt').textContent = t; $('busyp').textContent = slow ? 'This can take up to a minute. Please keep this page open.' : 'This takes a few seconds.'; show('busy'); };
+function wav(x, sr) { const b = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0,'RIFF'); b.setUint32(4, 36 + x.length * 2, true); s(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,sr,true); b.setUint32(28,sr*2,true); b.setUint16(32,2,true); b.setUint16(34,16,true); s(36,'data'); b.setUint32(40, x.length*2, true); x.forEach((v, i) => b.setInt16(44 + i*2, Math.max(-1, Math.min(1, v)) * 32767, true)); return new Blob([b], {type:'audio/wav'}); }
+async function ask(url, body, method = 'POST') { const r = await fetch(url, {method, body}); const j = await r.json(); if (!r.ok) throw Error(j.error || 'Something went wrong. Please try again.'); return j; }
+const act = (w, body) => ask(`/api/${id}/${w}`, body);
+function draw(c, v, part) { const w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio, g = c.getContext('2d'), s = getComputedStyle(document.documentElement), n = v.shape.length; v.shape.forEach((e, i) => { const t = (i + .5) / n * v.seconds, on = part && t >= part[0] && t <= part[1]; g.fillStyle = s.getPropertyValue(on ? '--go' : '--soft'); const y = Math.max(.03, e) * h * .86; g.fillRect(i / n * w, (h - y) / 2, w / n * .65, y); }); }
+async function next(v) { cur = v; if (v.whole) return askAll(false); if (!v.parts.length) return choose(); $('go').textContent = 'Listen, then hum'; $('go').disabled = false; $('gotime').textContent = 'We start recording when the sound stops.'; show('part'); draw($('pic'), v, v.parts[0]); }
+function askAll(missed) { $('allt').textContent = missed ? "Let's do it another way" : 'Please hum the whole tune'; $('allp').textContent = missed ? "We couldn't fit that bit in. Hum the whole tune once, from start to end." : "We couldn't hear the tune clearly in much of this. Hum it once from start to end, and we will put your words on it."; $('ideas').hidden = !(cur && cur.spoken); $('rec2').textContent = 'Start'; $('time2').textContent = 'No words needed. "La la la" is fine too.'; show('all'); }
+async function choose() { busy('Making your better versions', true); const r = await act('options'); if (r.ask) { askAll(false); $('allp').textContent = r.why; return; } if (!r.options.length) return finish(); offer(r, (r.why ? r.why + ' ' : '') + 'All of them are your own voice. Listen, then choose.'); }
+async function ideas() { drop(); busy('Making three new tunes for your words'); offer(await act('ideas'), 'These are new tunes that we made up for your words, in your own voice. Listen, then choose.'); }
+function offer(r, text) { $('chop').textContent = text; $('more').hidden = !r.more; $('humit').hidden = r.more === undefined; $('list').replaceChildren(...r.options.map((n, i) => { const d = document.createElement('div'), b = Object.assign(document.createElement('b'), {textContent:n}), a = Object.assign(document.createElement('audio'), {controls:true, src:link('better_' + i)}), u = Object.assign(document.createElement('button'), {textContent:'Use this one', className: i ? 'wide' : 'wide yes'}); u.setAttribute('aria-label', 'Use this one: ' + n); u.onclick = tryit(async () => { cur = await act('pick', JSON.stringify({n:i})); await finish(); }); a.onplay = () => document.querySelectorAll('audio').forEach(q => q !== a && q.pause()); d.className = 'one'; d.append(b, a, u); return d; })); show('choose'); }
+async function finish() { busy('Getting it ready', true); const r = await act('finish'); $('ready').querySelector('h1').textContent = r.found ? 'Your tune is ready' : 'Your recording is saved'; $('what').textContent = r.better ? r.better + '.' : r.changed ? 'Your hum is in it.' : 'This is your own recording.'; $('warn').replaceChildren(...r.warnings.map(w => Object.assign(document.createElement('li'), {textContent:w}))); $('warn').hidden = !r.warnings.length; $('after').src = link('voice'); $('tune').href = link('accepted'); $('before').src = link('input'); $('save').href = link('voice'); $('point').hidden = false; $('first').hidden = !r.changed; show('ready'); draw($('pic3'), cur); }
+const tryit = f => async e => { try { await f(e); } catch (x) { const v = cur; fail(x.message, v ? () => next(v) : fresh); } };
+async function open(btn, label, most, done) { if (opening) return; opening = true; btn.disabled = true; try { const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}), ctx = new AudioContext(), node = ctx.createScriptProcessor(4096,1,1), parts = [], t0 = performance.now(); node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); btn.style.setProperty('--level', Math.min(1, Math.sqrt(d.reduce((a, v) => a + v*v, 0) / d.length) * 6)); }; ctx.createMediaStreamSource(stream).connect(node); node.connect(ctx.destination); rec = {stream, ctx, node, parts, btn, done, clock: setInterval(() => { const s = (performance.now() - t0) / 1000; label.textContent = `Recording, ${Math.floor(s)} of ${Math.round(most)} seconds`; if (s >= most) stop(); }, 200)}; btn.classList.add('on'); btn.textContent = 'Stop'; } catch { const v = cur; fail('We could not use the microphone. Please allow it in your browser.', v ? () => next(v) : fresh); } finally { opening = false; btn.disabled = false; } }
+async function stop() { if (!rec) return; const r = rec; rec = null; clearInterval(r.clock); r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); const sr = r.ctx.sampleRate; await r.ctx.close(); r.btn.classList.remove('on'); const x = new Float32Array(r.parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of r.parts) { x.set(p, o); o += p.length; } await r.done(wav(x.subarray(0, LONGEST * sr), sr)); }
+const first = tryit(async w => { cur = null; busy('Listening to your recording'); const v = await ask('/api/record', w); id = v.id; await next(v); });
+const hummed = tryit(async w => { busy('Fitting your hum in'); const r = await act('hum', w); if (r.ok) { $('unsure').hidden = r.sure; show('check'); $('try').src = link('try'); const a = cur.parts[0]; draw($('pic2'), {...cur, seconds: cur.seconds + r.new[1] - a[1]}, r.new); } else if (r.misses > 1) askAll(true); else { const v = cur; fail("We couldn't fit that in. Start with the bit you hear, keep going, and stop where the colour ends.", () => next(v)); } });
+const all = tryit(async w => { busy('Listening to your hum'); await next(await act('whole', w)); });
+$('rec').onclick = () => rec ? stop() : open($('rec'), $('time'), LONGEST, first); $('rec2').onclick = () => rec ? stop() : open($('rec2'), $('time2'), LONGEST, all);
+$('go').onclick = tryit(async () => { if (rec) return stop(); $('go').disabled = true; const r = await act('lead'); if (!r.ok) return askAll(false); $('go').textContent = 'Listen'; $('gotime').textContent = 'Get ready to hum this bit and go on.'; clip.src = link('lead'); clip.onended = () => { clip.onended = null; if (!$('part').hidden) open($('go'), $('gotime'), r.most, hummed); }; await clip.play(); });
+$('hearpart').onclick = tryit(async () => { if (rec) return; const [a, b] = cur.parts[0]; clip.onended = null; $('go').disabled = false; clip.src = link('current'); clip.currentTime = a; await clip.play(); clip.ontimeupdate = () => { if (clip.currentTime >= b) { clip.pause(); clip.ontimeupdate = null; } }; });
+const drop = () => { if (rec) { const r = rec; rec = null; clearInterval(r.clock); r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); r.ctx.close(); r.btn.classList.remove('on'); } clip.onended = null; };
+const go = w => tryit(async () => { drop(); await next(await act(w)); });
+$('fine').onclick = $('fine2').onclick = go('fine'); $('first').onclick = tryit(async () => { cur = await act('first'); await finish(); }); $('use').onclick = go('use'); for (const k of ['keep','keep2','keep3']) $(k).onclick = go('keep');
+$('ideas').onclick = $('more').onclick = tryit(ideas); $('humit').onclick = () => askAll(false); $('redo').onclick = () => next(cur); $('toall').onclick = $('toall2').onclick = () => { drop(); askAll(false); $('allp').textContent = 'Hum it once, from start to end.'; };
+$('pic3').onclick = tryit(async e => { const r = $('pic3').getBoundingClientRect(); await next(await act('choose', JSON.stringify({at: (e.clientX - r.left) / r.width * cur.seconds}))); });
+$('pick').onclick = () => $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const c = new AudioContext(), d = await c.decodeAudioData(await f.arrayBuffer()); await c.close(); await first(wav(d.getChannelData(0).slice(0, LONGEST * d.sampleRate), d.sampleRate)); } catch { fail('We could not open this file. Please try another one.'); } };
+$('forget').onclick = tryit(async () => { await ask(`/api/${id}`, undefined, 'DELETE'); fresh(); $('time').textContent = 'Your recording was deleted.'; });
+$('again').onclick = fresh; $('again2').onclick = () => back();
+</script>
+</body>
+</html>

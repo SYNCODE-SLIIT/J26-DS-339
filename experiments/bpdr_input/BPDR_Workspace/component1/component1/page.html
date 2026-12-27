@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Vocal input</title>
+<style>
+:root{color-scheme:light dark;--page:#f6f5f2;--ink:#1d1c1a;--soft:#66635d;--line:#d9d6cf;--card:#fff;--go:#b3322b;--go-ink:#fff;--yes:#1f6b45;--yes-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#171614;--ink:#f1efea;--soft:#a9a59c;--line:#3b3934;--card:#211f1c;--go:#c9443c;--yes:#2b8558}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:460px;text-align:center}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}p{margin:0 0 20px;color:var(--soft)}
+button{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:56px;padding:0 20px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #3b82d6;outline-offset:3px}
+.rec{width:168px;height:168px;border-radius:50%;border:0;background:var(--go);color:var(--go-ink);font-size:1.15rem;margin:16px auto 20px;display:block}
+.rec.on{box-shadow:0 0 0 calc(4px + var(--level,0)*26px) color-mix(in srgb,var(--go) 28%,transparent)}
+.yes{background:var(--yes);color:var(--yes-ink);border-color:var(--yes)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}
+.link{border:0;background:none;min-height:44px;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px;font-size:1rem;padding:0 10px}
+audio{width:100%;margin-top:8px}.step{font-variant-numeric:tabular-nums}
+.wait{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:28px 0}.wait i{display:block;height:100%;width:35%;background:var(--ink);border-radius:3px;animation:go 1.6s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(186%)}}
+@media (prefers-reduced-motion:reduce){.wait i{animation:none;width:100%;opacity:.4}}
+@media (max-width:380px){.pair{grid-template-columns:1fr}}
+ul{text-align:left;margin:0 0 16px;padding-left:20px;color:var(--soft)}.one{text-align:left;margin:0 0 18px}.one b{display:block}a.btn{display:grid;place-items:center;border-radius:12px;min-height:56px;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<main aria-live="polite">
+  <section id="start"><h1>Sing or hum your tune</h1><p>We check your recording and get it ready for the music. 5 to 20 seconds is best.</p>
+    <button class="rec" id="rec">Start</button><p id="time" class="step">Your recording stays on this computer.</p>
+    <button class="link" id="pick">Use a sound file instead</button><input type="file" id="file" accept="audio/*" hidden></section>
+  <section id="busy" hidden><h1>Checking your recording</h1><p>This takes about 15 seconds.</p><div class="wait"><i></i></div></section>
+  <section id="ready" hidden><h1>Your recording is ready</h1><p id="what"></p><ul id="warn" hidden></ul>
+    <div class="one"><b>Ready version</b><audio id="after" controls></audio></div><div class="one"><b>What you recorded</b><audio id="before" controls></audio></div>
+    <div class="pair"><a class="btn yes" id="save" download="accepted.wav">Save the file</a><button id="again">Record again</button></div><button class="link" id="forget">Delete my recording</button></section>
+  <section id="oops" hidden><h1>Let's try again</h1><p id="why"></p><button id="again2" class="yes" style="width:100%">Record again</button></section>
+</main>
+<script>
+const $ = i => document.getElementById(i), P = ['start','busy','ready','oops'], LONGEST = 20;
+let id = null, rec = null;
+const show = s => { P.forEach(p => $(p).hidden = p !== s); for (const a of [$('after'), $('before')]) a.pause(); const f = $(s).querySelector('h1'); f.tabIndex = -1; f.focus({preventScroll:true}); f.style.outline = 'none'; };
+const fail = m => { $('why').textContent = m; show('oops'); };
+const fresh = () => { id = null; $('rec').textContent = 'Start'; $('rec').disabled = false; $('time').textContent = 'Your recording stays on this computer.'; show('start'); };
+function wav(x, sr) { const b = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0,'RIFF'); b.setUint32(4, 36 + x.length * 2, true); s(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,sr,true); b.setUint32(28,sr*2,true); b.setUint16(32,2,true); b.setUint16(34,16,true); s(36,'data'); b.setUint32(40, x.length*2, true); x.forEach((v, i) => b.setInt16(44 + i*2, Math.max(-1, Math.min(1, v)) * 32767, true)); return new Blob([b], {type:'audio/wav'}); }
+async function ask(url, body, method = 'POST') { const r = await fetch(url, {method, body, headers: typeof body === 'string' ? {'Content-Type':'application/json'} : {}}); const j = await r.json(); if (!r.ok) throw Error(j.error || 'Something went wrong. Please try again.'); return j; }
+async function send(url, body) { show('busy'); try { const j = await ask(url, body); if (!j.ready) return fail(j.message); id = j.id; $('what').textContent = j.changes ? `Same tune and same timing. ${j.changes} note changes are a little softer, so the next step hears them on time.` : 'Nothing needed to change.'; $('warn').replaceChildren(...j.warnings.map(w => Object.assign(document.createElement('li'), {textContent:w}))); $('warn').hidden = !j.warnings.length; $('after').src = `/api/${id}/accepted.wav`; $('before').src = `/api/${id}/input.wav`; $('save').href = `/api/${id}/accepted.wav`; show('ready'); } catch (e) { fail(e.message); } }
+$('after').onplay = () => $('before').pause(); $('before').onplay = () => $('after').pause();
+async function stop() { if (!rec) return; const r = rec; rec = null; clearInterval(r.clock); r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); const sr = r.ctx.sampleRate; await r.ctx.close(); $('rec').classList.remove('on'); const x = new Float32Array(r.parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of r.parts) { x.set(p, o); o += p.length; } if (x.length < 2 * sr) return fail('That was very short. Please sing for at least two seconds.'); send('/api/record', wav(x.subarray(0, LONGEST * sr), sr)); }
+$('rec').onclick = async () => { if (rec) return stop(); $('rec').disabled = true; try { const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}), ctx = new AudioContext(), node = ctx.createScriptProcessor(4096,1,1), parts = [], t0 = performance.now(); node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); $('rec').style.setProperty('--level', Math.min(1, Math.sqrt(d.reduce((a, v) => a + v*v, 0) / d.length) * 6)); }; ctx.createMediaStreamSource(stream).connect(node); node.connect(ctx.destination); rec = {stream, ctx, node, parts, clock: setInterval(() => { const s = (performance.now() - t0) / 1000; $('time').textContent = `Recording, ${Math.floor(s)} of ${LONGEST} seconds`; if (s >= LONGEST) stop(); }, 200)}; $('rec').classList.add('on'); $('rec').textContent = 'Stop'; $('rec').disabled = false; } catch (e) { $('rec').disabled = false; fail('We could not use the microphone. Please allow it in your browser, or use a sound file.'); } };
+$('pick').onclick = () => $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; show('busy'); try { const c = new AudioContext(), d = await c.decodeAudioData(await f.arrayBuffer()); await c.close(); const m = d.getChannelData(0).slice(0, LONGEST * d.sampleRate); for (let k = 1; k < d.numberOfChannels; k++) { const q = d.getChannelData(k); for (let i = 0; i < m.length; i++) m[i] += q[i]; } for (let i = 0; i < m.length; i++) m[i] /= d.numberOfChannels; send('/api/record', wav(m, d.sampleRate)); } catch { fail('We could not open this file. Please try another one.'); } };
+$('forget').onclick = async () => { try { await ask(`/api/${id}`, undefined, 'DELETE'); fresh(); $('time').textContent = 'Your recording was deleted.'; } catch (e) { fail(e.message); } };
+$('again').onclick = fresh; $('again2').onclick = fresh;
+</script>
+</body>
+</html>
