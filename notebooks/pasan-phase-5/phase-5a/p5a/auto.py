@@ -200,11 +200,13 @@ def varied(y, off, src):
 class Store:
     """Memory-mapped training windows, so parallel runs share one copy of the arrays."""
 
-    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False):
+    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False, mel_key=0.0):
         z = np.load(STORE / "index.npz")
         t = lambda k: torch.from_numpy(np.load(STORE / f"{k}.npy", mmap_mode="c"))
         self.X, self.y, self.pos, self.meter, self.L, self.rel = t("X"), t(labels), t("pos"), t("meter"), L, None
         self.w = t(weights) if weights else None
+        self.mel_key = mel_key  # share of windows shown in the frame of the melody-only key
+        self.shift = t("key_shift") if mel_key else None
         self.genre, self.end = torch.from_numpy(z["genre"]), torch.from_numpy(z["off"][1:])
         w, src = z[level], z["source"]
         if variety:
@@ -225,6 +227,12 @@ class Store:
         if self.w is not None:  # how much each beat counts in the loss
             q = (self.start[idx][:, None] + torch.arange(self.L)).clamp(max=len(self.w) - 1)
             b["w"] = self.w[q]
+        if self.shift is not None:
+            from .keyfinder import roll
+            q = self.start[idx][:, None] + torch.arange(self.L)
+            q = torch.where(b["ok"], q, self.start[idx][:, None])
+            d = self.shift[q] * (torch.rand(len(idx), 1) < self.mel_key)
+            b["X"], b["y"] = roll(b["X"], b["y"], d)
         return b
 
 
@@ -331,6 +339,9 @@ MODELS = {
     "J_var": dict(data=dict(variety=True)),          # new songs with under 4 chords, or one chord over half the song, are left out
     # Longer context: starts from J_ft's first stage (same run and seed) and does only the second stage, on 256-beat windows.
     "J_long": dict(L=256, joint="J_ft"),
+    # Half of the training windows use the key found from the melody alone; the best epoch is chosen with that key too.
+    "J_key": dict(L=256, joint="J_ft", data=dict(mel_key=0.5), val="val_melkey"),
+    "BiLSTM_key": dict(cls=BiLSTM, joint="BiLSTM", data=dict(mel_key=0.5), val="val_melkey"),
 }
 
 
@@ -357,7 +368,7 @@ def train(run, name, seed):
         (d / f"auto/{run}").mkdir(parents=True, exist_ok=True)
     first, extra = MODELS[name].get("only_first", False), MODELS[name].get("data", {})
     L, joint = MODELS[name].get("L", 64), MODELS[name].get("joint")
-    va = corpus(evals()["val"], L)
+    va = corpus(evals()[MODELS[name].get("val", "val")], L)
     torch.manual_seed(seed)
     m = make(name)
     if joint:

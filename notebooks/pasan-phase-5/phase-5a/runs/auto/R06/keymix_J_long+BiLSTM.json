@@ -1,0 +1,23 @@
+{
+ "best": [
+  0.2,
+  0.02
+ ],
+ "held_out_val_gain": -0.01,
+ "val_melkey": {
+  "before": 33.73,
+  "after": 34.33,
+  "diff": [
+   -0.86,
+   2.05
+  ]
+ },
+ "test_melkey": {
+  "before": 31.71,
+  "after": 32.55,
+  "diff": [
+   -0.01,
+   1.76
+  ]
+ }
+}

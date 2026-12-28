@@ -14,10 +14,12 @@ A run happens every 6 hours while the Claude session is open.
 ## Current state
 | | |
 |---|---|
-| Latest finished run | R06, `auto_notebooks/R06.ipynb` (3,431 songs) |
+| Latest finished run | R07 (same data as R06, files under `runs/auto/R06`; no notebook) |
+| Schedule | The 6-hour recurring job was cancelled by Pasan on 28 Dec. Runs now happen only when asked |
 | Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
 | Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
 | Before that | `J_ft+BiLSTM` trained on R04 data (R05): validation 37.87%, test 34.61% |
+| Best with a melody-only key | `J_key+BiLSTM_key` + learned key finder, two likeliest keys combined (R07): validation 35.19%, test 33.00% (before: 33.73 / 31.71%) |
 | Best pipeline | `auto.build`: chord+melody key, loose cleaning for joint training, medium for tuning on new songs |
 
 ## Fixed split (never change)
@@ -155,9 +157,27 @@ Partial credit in training. Exact accuracy, function accuracy and the partial-cr
 - **More data:** no gain. R06 minus R04 on validation: `J_ft` -0.21 (-0.71 to +0.34), `BiLSTM` +0.22 (-0.26 to +0.72), their mix 0.00 (-0.45 to +0.45). `J_ft` since R01 (811 more training songs): +0.05 on validation (-0.57 to +0.69), +0.57 on test (0.09 to 1.07).
 - **Making common chords less likely when predicting** (`python -m p5a.balance RUN MODEL...`): no accuracy gain; choosing the strength on half the validation songs and scoring the other half gives -0.02 to -0.05. Dividing by training frequency to the power 0.2 is a nearly free option for variety: on the new mix 4.3 chords per song instead of 4.0, one-chord songs 67% instead of 71%, accuracy unchanged on validation, -0.14 on test. Stronger settings cost accuracy. Off by default.
 
+### R07 (28 Dec 2026, same data as R06; asked for by Pasan)
+**1. Choosing chords as a sequence** (`p5a.sequence`, R06 mix, no training): worse, so no chord-by-chord model was trained.
+- Validation, normal 38.38%: most confident beats first in 4 / 10 rounds 37.1 / 35.9%, bars first 36.8 / 35.3%, re-choosing 2-bar blocks 37.1 / 36.5%. One-chord songs rise from 71% to 78-89%: the models copy the chords around them.
+- Chord-to-chord moves from Hooktheory: 38.35% at strength 0.2 (-0.18 to +0.13). More true moves are found (10.6 against 9.1%), but order above shuffled order does not improve. Only validation was run.
+
+**2. Melody-only key** (accuracy with the key found from singing alone, validation / test):
+
+| Models | Old key finder | Learned finder | Learned, 2 keys combined | Normal key |
+|---|---|---|---|---|
+| `J_long+BiLSTM` | 33.73 / 31.71% | 34.59 / 32.01% | 34.88 / 32.58% | **38.38** / 35.32% |
+| `J_key+BiLSTM_key` | 34.01 / 32.39% | 34.68 / 32.64% | **35.19** / 33.00% | 38.14 / 35.37% |
+
+- All changes together against the old finder and models: +1.46 on validation (0.51 to 2.52), +1.29 on test (0.49 to 2.12).
+- **Key finder** (`p5a.keyfinder fit`, weights in `auto_keyfinder.npz`): a linear model on singing time per note overall, on beat 1, at phrase starts and ends, in long notes, and steps between notes. Right main key for 84.2 / 82.2% of songs, before 80.9 / 79.4%. "Right" means equal to the key from chords and melody, which is itself an estimate.
+- **Combining the two likeliest keys** (`p5a.newkey`): with `J_long+BiLSTM` +1.15 on validation (0.35 to 2.05), +0.87 on test (0.19 to 1.57) over the old finder. Three keys are no better. `p5a.keymix` (model confidence as key evidence) gave nothing on held-out validation songs.
+- **Training on melody-only keys** (`J_key`, `BiLSTM_key`: second stage only, half of the windows in the melody-only frame, best epoch chosen with that key; 28% of windows actually differ): with two keys combined +0.31 on validation (-0.16 to +0.81), +0.42 on test (0.02 to 0.80). With the normal key -0.24 on validation (-0.64 to +0.15). A small gain that is not certain; most of the improvement comes from the key finder.
+
 ## Next plan
-- **R07:** rebuild with all finished songs. Best mix is `J_long` + `BiLSTM`; `J_long` needs only `J_ft`'s first stage, so `J_ft`'s second stage can be skipped to save time (add that option to `train`). More songs have not helped in five runs, so consider retraining the best mix only every few runs and spending the time on new ideas.
-- **New idea for R07, choose one:** (a) first stage with longer windows too, or a `BiLSTM` with 256 beats; (b) `FuncOnly` with 256 beats, against the summed numeral probabilities of `J_long+BiLSTM`; (c) class weights in the loss (`class_weight` exists in `fit`) to bring variety back.
+- Best when the normal key is available: `J_long+BiLSTM`. Best for singing alone: `J_key+BiLSTM_key` with the learned key finder.
+- Next ideas: class weights in the loss (`class_weight` in `fit`) for variety; longer windows in the first stage or the `BiLSTM`; improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key); several alternative progressions as output.
+- `J_long` and `J_key` need only `J_ft`'s first stage. More songs have not helped in five runs, so rebuild only now and then.
 - Chord timing in the labels is settled (R04: no change). Next after R05: whole-song context or melody-only keys. Dropping old Jamendo is still untested.
 - **Function model, now planned for R07 (Pasan's idea, 27 Dec; see "Function-level model" below):** train a function-only model (`FuncOnly`) with whole-song context if feasible, and refresh `BiLSTM`. It has to beat the function obtained by summing the numeral mix's probabilities, on validation.
 - **One chord dominates too many predictions** (55% of validation songs, really 20%), and filtering songs hardly changed that. Dividing by chord frequency when predicting was tested in R06 (no accuracy gain); class weights as in Sun et al. 2020 are still open.
@@ -226,6 +246,16 @@ Checked with `p5a.paper_check val|hook` and `p5a.yeh_check` (R04 `J_ft`, seeds a
 - **Teacher forcing:** if the true earlier chords are given, the same model scores 84% on validation, and simply repeating the previous true chord scores 74%. At chord changes it is 45%. Never compare such scores with melody-only ones.
 - Merging to 24 major/minor chords adds only 2 points, one chord per bar adds nothing: chord detail is not the problem, the root is.
 - **Report from now on:** top-3 accuracy next to exact accuracy.
+
+### Do wrong chords still make musical sense? (Pasan's question, 28 Dec)
+`python -m p5a.theory_check val|test` and `p5a.theory_check_order` on the R06 best mix, no training. Validation / test. `moved` = the mix's own predictions rotated within the song (right chords, wrong place).
+- **Melody fit, clearly learned:** 65 / 67% of sung time falls on notes of the predicted chord; `moved` 47 / 47%, true chords 53 / 54%. 83 / 84% of the mistakes fit the melody at least as well as the true chord (`moved` 63 / 62%). The model follows the melody more closely than real songs do.
+- **Close substitutes, weak:** 15.0 / 17.7% of mistakes share 2+ notes and the function with the true chord; `moved` 12.7 / 14.7%. Exact, same root or close substitute: 50.0 / 50.4%, but always I already gets 45.4 / 46.3%.
+- **Timing is not the main problem:** letting predictions stretch by 1 beat (order kept) gives 43.8 / 40.6%, a gain of 5.4 / 5.3 points, but `moved` gains 7.0 / 6.4. No constant lag: moving everything 1 beat either way loses about 3 points.
+- **Order, hardly learned:** sequence match (LCS F1) 49.3 / 47.0% against 48.8 / 46.5% for the same chords in random order (difference 0.1 to 0.8 / 0.2 to 0.8). The first control in `theory_check` ("same chords shuffled") allowed repeated neighbours and looked 4 points worse; ignore it, use `theory_check_order`.
+- **True chord moves (such as IV to V) found within 1 beat:** 9.1 / 7.7% (`moved` 3.4 / 2.8%).
+- **Dominant followed by tonic:** 70 / 67% (true 63 / 68%), so general cadence habits are there, but `othersong` has them too.
+- **Suggests:** add progression knowledge that the melody alone does not give.
 
 ### Papers
 - "Style VT" was not found under that name. It may be STHarm/VTHarm (Rhyu et al., "Translating Melody to Chord"), which `system.md` cites. That paper has not been read, so whether it gives partial credit is unknown. Ask Pasan if he has a link.
