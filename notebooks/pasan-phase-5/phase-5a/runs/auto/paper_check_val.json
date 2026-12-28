@@ -1,0 +1,50 @@
+{
+ "songs": 209,
+ "beats": 63103,
+ "joint stage": {
+  "exact 84": 0.3670190006814256,
+  "always most common chord": 0.20951460310920242,
+  "24 major/minor": 0.3900606944202336,
+  "root": 0.3930082563428046,
+  "top 3": 0.6884141799914426,
+  "top 5": 0.8440327718175047,
+  "one chord per bar, 84": 0.37113274226548454,
+  "one chord per bar, 24": 0.38954677909355817,
+  "bars": 16129,
+  "song accuracy 10/50/90 percentile": [
+   0.129,
+   0.348,
+   0.605
+  ]
+ },
+ "tuned on new songs": {
+  "exact 84": 0.3754021203429314,
+  "always most common chord": 0.20951460310920242,
+  "24 major/minor": 0.39644707858580414,
+  "root": 0.4020094131816237,
+  "top 3": 0.7004579813954962,
+  "top 5": 0.8500863667337527,
+  "one chord per bar, 84": 0.3742327484654969,
+  "one chord per bar, 24": 0.3911587823175646,
+  "bars": 16129,
+  "song accuracy 10/50/90 percentile": [
+   0.147,
+   0.353,
+   0.612
+  ]
+ },
+ "next-chord scoring": {
+  "melody only": {
+   "all": 0.38469764590263367,
+   "at_chord_changes": 0.31381145119667053
+  },
+  "true earlier chords given": {
+   "all": 0.8362813591957092,
+   "at_chord_changes": 0.4516128897666931
+  },
+  "just repeat the previous true chord": {
+   "all": 0.7373097538948059,
+   "at_chord_changes": 0.0
+  }
+ }
+}

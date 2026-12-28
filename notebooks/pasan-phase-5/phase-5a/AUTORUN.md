@@ -1,0 +1,233 @@
+# Phase 5a autorun: read this first
+
+Goal: as extraction adds songs, keep improving the prediction of Roman numerals (84 classes per beat) from the sung melody.
+A run happens every 6 hours while the Claude session is open.
+
+- **Notion log:** https://app.notion.com/p/4423ce5b6bf981c7a463c516c52fb168 (the only Notion page to write to)
+- **Background:** `README.md` (Phase 5a, 25 Dec). Its test split is used up and its numbers are not comparable with those here.
+
+## Limits
+- Create, save and change files only in this folder. The extraction DB, audio, data and other folders are read-only.
+- No commits, pushes or branch switches. Never stop or slow the extraction.
+- About 1-2 notebook runs per run.
+
+## Current state
+| | |
+|---|---|
+| Latest finished run | R06, `auto_notebooks/R06.ipynb` (3,431 songs) |
+| Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
+| Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
+| Before that | `J_ft+BiLSTM` trained on R04 data (R05): validation 37.87%, test 34.61% |
+| Best pipeline | `auto.build`: chord+melody key, loose cleaning for joint training, medium for tuning on new songs |
+
+## Fixed split (never change)
+`auto_split.json`, made on 27 Dec 2026 from 2,534 songs.
+- **Test:** 340 songs whose artists and titles were not in the first 1,281-song snapshot. 214 are scored (68,511 beats).
+- **Validation:** 349 songs, 209 scored (63,103 beats).
+- Songs that share an artist or title with either set are kept out of training, including Hooktheory. New songs by other artists go to training.
+- `auto_eval_hash.json` stores hashes of the labels and scored beats. `build` stops if they change.
+- Decisions use validation only. Test is reported, never used to choose.
+- Comparing many ideas on one validation set slowly makes it optimistic. Treat gains under about 0.5 points as noise unless the interval excludes zero.
+
+## How to run
+From this folder, with `P5A_DEV=cpu` so the GPU stays free for the extraction:
+```
+P=../../../.venv/bin/python; export P5A_DEV=cpu PYTHONDONTWRITEBYTECODE=1
+$P -m p5a.auto build R02              # overwrites data/auto/store: never while a training is running
+$P -m p5a.auto baselines R02
+./auto_train.sh R02 3 J_ft NEWMODEL   # 3 seeds each (SEEDS="0" for one), resumable; run in the background
+taskpolicy -b $P -m p5a.auto test R02 J_ft NEWMODEL    # also writes seed averages (NAME_avg) and all models together (A+B)
+$P -c "from p5a.auto_report import notebook; notebook('R02', ['J_ft','NEWMODEL'], [('NEWMODEL','J_ft')], 'note')"
+```
+`diff(load('R02'), 'J_ft', load('R01'), 'J_ft', 'val')` in `p5a/auto_report.py` compares two runs.
+
+- **Check first whether extraction is running** (`pgrep -fl "extraction/run.py"`). Pasan stopped it on 27 Dec, before 15:28, and asked for faster training. It was running again at 18:33, and he cancelled it again before 21:56 and asked for speed. It restarted at 23:29 on 27 Dec and was still running at 08:56 on 28 Dec.
+  - **Extraction stopped:** `FAST=1 ./auto_train.sh RUN 4 NAME...` uses normal priority. With 4 trainings an epoch of the joint stage takes about 75 s, against about 330-350 s at background priority. 6 at once also works: about 80 s, or 100 s while scoring scripts run beside them.
+  - **Extraction running:** use the default mode, described below. If it restarts during a fast run, stop those trainings and rerun without `FAST=1` (finished seeds are kept, unfinished ones start over).
+  - `taskpolicy -B` did not speed up trainings that had been started at background priority; they had to be restarted.
+- While extraction runs: at most 3 trainings at once, always with `taskpolicy -b`. With 3, extraction ran at 0.310 s per audio second (234 songs) against 0.315 before (261 songs). With 9 at normal priority it slowed to about 0.48.
+- At background priority one model with 3 seeds takes roughly 1.5-2 hours when 3 trainings run together, so a run has room for about 2 models. In R06 it was slower: `J_ft` and `BiLSTM` (6 trainings) plus `J_long` (3, second stage only) took over 8 hours, longer than the 6 hours between runs.
+- If a scheduled run starts while training is still going, finish that run first.
+
+## Runs
+### R01 (27 Dec 2026, 2,535 songs)
+Accuracy, mean of 3 seeds:
+
+| Model | Validation | Test |
+|---|---|---|
+| Most common chord | 18.6% | 22.3% |
+| HMM | 28.5% | 27.8% |
+| `J_ft_first`: 874 training songs from the first snapshot | 36.0% | 32.8% |
+| `J_ft`: all 1,826 training songs | 36.5% | 32.9% |
+| `J_ft_avg`: 3 seeds averaged | 37.1% | 33.2% |
+| `FuncFirst`: function first, then the numeral | 35.9% | 33.2% |
+| `FuncFirst_avg` | 36.3% | 33.5% |
+
+- **More data:** `J_ft` minus `J_ft_first` is +0.46 points on validation (95% interval -0.09 to +1.02) and +0.08 on test (-0.39 to +0.53). Twice the songs gave no clear gain.
+- **Seed averaging:** +0.63 on validation (0.42 to 0.84), +0.38 on test (0.20 to 0.56). Small but reliable, at 3 times the prediction cost.
+- **Function first:** -0.63 on validation (-1.11 to -0.16), +0.36 on test (-0.03 to +0.77). Validation decides, so `J_ft` stays; do not switch because of the test column.
+- With a melody-only key `J_ft` drops to about 29.6% on test; with a shuffled melody to about 19%.
+
+### R02 (27 Dec 2026, 2,827 songs, 2,083 available for training)
+| Model | Validation | Test |
+|---|---|---|
+| Most common chord | 18.6% | 22.3% |
+| HMM | 28.5% | 28.2% |
+| `J_ft` | 36.5% | 33.0% |
+| `BiLSTM` | 36.2% | 33.5% |
+| `J_ft_avg` | 37.1% | 33.4% |
+| `BiLSTM_avg` | 36.8% | 33.8% |
+| `J_ft+BiLSTM`: both seed averages averaged | **37.6%** | 34.1% |
+
+- **More data:** `J_ft` R02 minus R01 is -0.03 on validation (-0.49 to +0.44) and +0.11 on test (-0.36 to +0.55). No gain from 257 more training songs.
+- **BiLSTM:** no clear difference from `J_ft`: -0.27 on validation (-0.95 to +0.34), +0.51 on test (-0.19 to +1.23).
+- **Both together:** +0.49 on validation (0.11 to 0.85) and +0.68 on test (0.24 to 1.14) over `J_ft_avg`. It uses 6 models instead of 3, so part of the gain may come from the count, not the mix. Not separated yet.
+- **Chord timing at prediction time** (`python -m p5a.rhythm R02 J_ft`, on `J_ft_avg`, no training). Human 4/4 bars change chord on beat 1 in 76% of cases, beat 2 4%, beat 3 24%, beat 4 7%.
+  - Best version (`free1@0.1`: a change is free on beat 1 and dearer elsewhere) gives +0.17 on validation (-0.00 to +0.34) and -0.01 on test (-0.16 to +0.14): exact accuracy does not really change.
+  - Chord changes land better: change F1 goes from 52.0 to 55.3 on validation and 49.0 to 51.9 on test. No interval was computed for this. Predicted changes drop from 22% to 17% of beats (true: 26%).
+  - The bar position adds nothing to exact accuracy over a flat penalty (-0.06 validation). Strong settings make chords stay too long and lose up to 6 points.
+  - The first grid was too strong, so weaker settings and `free1` were added after seeing its results. Treat the small gain as optimistic.
+
+### R03 (27 Dec 2026, 3,093 songs, 2,332 available for training)
+Partial credit in training. Exact accuracy, function accuracy and the partial-credit score:
+
+| Model | Val exact | Test exact | Val function | Test function | Val credit | Test credit |
+|---|---|---|---|---|---|---|
+| `J_ft` (3 seeds) | 36.7% | 33.0% | 54.1% | 53.0% | 46.5% | 43.7% |
+| `J_soft10` (1 seed) | 36.5% | 32.7% | 54.5% | 53.4% | 46.6% | 43.9% |
+| `J_soft25` (3 seeds) | 36.7% | 32.9% | 54.4% | 53.6% | 46.8% | 44.0% |
+| `J_ft_avg` | 37.4% | 33.3% | 54.7% | 53.4% | 47.0% | 44.0% |
+| `J_soft25_avg` | 37.2% | 33.4% | 54.9% | 54.1% | 47.2% | 44.5% |
+| `J_ft+J_soft25` | 37.5% | 33.5% | 55.0% | 53.8% | 47.3% | 44.3% |
+
+- **Partial credit does not raise exact accuracy:** `J_soft25` minus `J_ft` is +0.07 on validation (-0.24 to +0.39) and -0.09 on test (-0.42 to +0.23). The +0.5 lead at seed 0 was chance.
+- **Its mistakes are slightly closer to the right chord:** credit +0.28 on validation (0.02 to 0.57) and +0.35 on test (0.08 to 0.63); this score uses the training rule, so it favours `J_soft`. Function +0.24 on validation (-0.12 to +0.62, unclear) and +0.55 on test (0.20 to 0.93).
+- **More data:** `J_ft` R03 minus R02 is +0.19 on validation (-0.17 to +0.53) and -0.00 on test (-0.37 to +0.35). Second run in a row with no clear gain.
+- **Model mix:** 6 Transformers (`J_ft+J_soft25`) gain only +0.15 on validation over `J_ft_avg` (-0.03 to +0.34), against +0.49 for the Transformer + BiLSTM mix in R02. The R02 mix is also ahead of them on test (0.61, 0.19 to 1.03) but equal on validation (0.09, -0.37 to +0.54), and it was trained on older data. So mixing different model types probably matters more than their number.
+- `J_ft+BiLSTM` (R02) stays the best prediction.
+- **Credit rule:** half the share of common notes (if 2 or more) + 0.25 same function + 0.25 same root; C against A minor is 0.5. The shared part of the target is spread by credit times the square root of chord frequency (frozen in `auto_chord_freq.json`).
+
+### R04 (27 Dec 2026, 3,228 songs, 2,451 available for training)
+| Model | Validation | Test |
+|---|---|---|
+| `J_ft` | 36.8% | 33.3% |
+| `J_timew` | 36.7% | 33.4% |
+| `J_bar` | 36.8% | 33.2% |
+| each with 3 seeds averaged | 37.5% | 33.8% |
+
+- **Chord timing in the labels changes nothing:** `J_timew` minus `J_ft` -0.05 on validation (-0.18 to +0.08), +0.13 on test (-0.02 to +0.28). `J_bar` minus `J_ft` +0.02 (-0.13 to +0.19), -0.08 (-0.23 to +0.07). `acc_firm` shows the same.
+- **More data:** `J_ft` R04 minus R03 is +0.10 on validation (-0.28 to +0.47) and +0.36 on test (0.02 to 0.67).
+- The R02 mix `J_ft+BiLSTM` stays the best.
+- `test` can now run once per model at the same time (scores are written under a lock, about 80 s each); `mix RUN A B` then scores averages without predicting again.
+
+### R05 (27 Dec 2026, same data as R04)
+`J_var` = `J_ft` without the new songs that have under 4 chords or one chord on over half the labelled beats (388 of 1,548 and 760 of 2,359 left out). `python -m p5a.r05_report` prints all of this.
+
+| Model | Validation | Test |
+|---|---|---|
+| `J_ft` | 36.8% | 33.3% |
+| `J_var` | 36.4% | 32.5% |
+| `BiLSTM` | 36.3% | 33.9% |
+| `J_ft_avg` / `J_var_avg` / `BiLSTM_avg` | 37.5 / 37.0 / 36.7% | 33.8 / 33.0 / 34.2% |
+| `J_ft+BiLSTM` | **37.9%** | 34.6% |
+| `J_var+BiLSTM` | 37.7% | 34.3% |
+
+- **The variety filter does not help:** `J_var` minus `J_ft` is -0.38 on validation (-0.90 to +0.09) and -0.84 on test (-1.31 to -0.37); seed averages -0.58 (-1.15 to -0.03) and -0.81 (-1.39 to -0.26). It is not separated whether the kind of songs or just having fewer new songs causes this; that needs a control with the same number of random songs removed.
+- It does vary its chords a bit more: 5.1 chords per validation song against 4.7 (true 6.9), change F1 52.3 against 51.3. Songs where one chord takes over half the predicted beats: 53% against 55% on validation (true 20%), 49% against 58% on test (true 18%).
+- **Best mix refreshed:** `J_ft+BiLSTM` minus the R02 mix is +0.26 on validation (-0.14 to +0.65) and +0.54 on test (0.24 to 0.86). Best so far, but the validation gain is not certain.
+
+### R06 (28 Dec 2026, 3,431 songs, 2,637 available for training)
+`J_long` starts from `J_ft`'s first stage (same seed) and is tuned on new songs with 256-beat windows instead of 64; same beats and steps per epoch, each beat predicted about twice as before. `python -m p5a.r06_report` prints the comparisons.
+
+| Model | Validation | Test |
+|---|---|---|
+| `J_ft` | 36.5% | 33.4% |
+| `BiLSTM` | 36.6% | 33.8% |
+| `J_long` | 37.1% | 34.3% |
+| `J_ft_avg` / `BiLSTM_avg` / `J_long_avg` | 37.1 / 37.0 / 37.7% | 33.8 / 34.4 / 34.9% |
+| `J_ft+BiLSTM` | 37.9% | 34.6% |
+| `J_long+BiLSTM` | **38.4%** | 35.3% |
+
+- **Longer context helps the mix:** `J_long+BiLSTM` minus `J_ft+BiLSTM` is +0.52 on validation (0.07 to 0.98) and +0.76 on test (0.26 to 1.27). Against the R05 best: +0.52 (0.03 to 1.01) and +0.70 (0.16 to 1.29). Validation only just excludes zero, and many ideas have been compared on it.
+- **Alone it is less certain:** `J_long` minus `J_ft` is +0.53 on validation (-0.28 to +1.36), +0.83 on test (0.09 to 1.58).
+- **It does use the context:** the same weights read with 64 / 128 / 256 / 512 beats score 36.3 / 36.9 / 37.1 / 36.8% on validation. `J_ft` read with 256 beats without retraining loses about 1 point (checked on R04 models).
+- **The cost: even less variety.** `J_long` predicts 3.8 chords per validation song (`J_ft` 4.9, true 6.9). One chord takes over half the beats in 71% of validation songs for the new mix, 62% for `J_ft+BiLSTM` (true 20%). Change F1 is 48.2 against 51.1. Function accuracy and top-3 (70.5%) hardly move.
+- **More data:** no gain. R06 minus R04 on validation: `J_ft` -0.21 (-0.71 to +0.34), `BiLSTM` +0.22 (-0.26 to +0.72), their mix 0.00 (-0.45 to +0.45). `J_ft` since R01 (811 more training songs): +0.05 on validation (-0.57 to +0.69), +0.57 on test (0.09 to 1.07).
+- **Making common chords less likely when predicting** (`python -m p5a.balance RUN MODEL...`): no accuracy gain; choosing the strength on half the validation songs and scoring the other half gives -0.02 to -0.05. Dividing by training frequency to the power 0.2 is a nearly free option for variety: on the new mix 4.3 chords per song instead of 4.0, one-chord songs 67% instead of 71%, accuracy unchanged on validation, -0.14 on test. Stronger settings cost accuracy. Off by default.
+
+## Next plan
+- **R07:** rebuild with all finished songs. Best mix is `J_long` + `BiLSTM`; `J_long` needs only `J_ft`'s first stage, so `J_ft`'s second stage can be skipped to save time (add that option to `train`). More songs have not helped in five runs, so consider retraining the best mix only every few runs and spending the time on new ideas.
+- **New idea for R07, choose one:** (a) first stage with longer windows too, or a `BiLSTM` with 256 beats; (b) `FuncOnly` with 256 beats, against the summed numeral probabilities of `J_long+BiLSTM`; (c) class weights in the loss (`class_weight` exists in `fit`) to bring variety back.
+- Chord timing in the labels is settled (R04: no change). Next after R05: whole-song context or melody-only keys. Dropping old Jamendo is still untested.
+- **Function model, now planned for R07 (Pasan's idea, 27 Dec; see "Function-level model" below):** train a function-only model (`FuncOnly`) with whole-song context if feasible, and refresh `BiLSTM`. It has to beat the function obtained by summing the numeral mix's probabilities, on validation.
+- **One chord dominates too many predictions** (55% of validation songs, really 20%), and filtering songs hardly changed that. Dividing by chord frequency when predicting was tested in R06 (no accuracy gain); class weights as in Sun et al. 2020 are still open.
+- (Done in R05 for the R04 songs) Retrain `BiLSTM` too when extraction is stopped, so `J_ft+BiLSTM` is refreshed on the newest data. Run `p5a.rhythm` on that mix (it takes only one model name now).
+- Extra songs and softer targets have stopped helping exact accuracy. Next likely gains: cleaner labels, whole-song context (repeated sections), melody-only keys, distilling the mix into one model.
+
+## Pasan's ideas (27 Dec 2026): do these first
+He asked for two things, plus our own research into what else music theory offers:
+1. **Chord timing in the labels.** Chords usually change once a bar or every half bar. Don't just take the longest chord in each beat; look at the whole bar. If a chord fills most of a bar, the bar is probably that chord, and an odd change late in the bar is probably an extraction mistake.
+2. **Partial credit in training.** If the label is C and the model says A minor, both are tonic, so the loss should treat it as partly right, not fully wrong. This belongs in training, not only in evaluation.
+
+### What was checked on 27 Dec (before R03)
+Share of bars in 4/4 (0011 means the chord changes on beat 3):
+
+| | 0000 | 0011 | 0001 | 0111 |
+|---|---|---|---|---|
+| Human (Hooktheory) | 71.9% | 19.0% | 3.3% | 0.9% |
+| New songs | 69.9% | 17.4% | 3.8% | 3.5% |
+| Old Jamendo | 74.8% | 9.1% | 6.1% | 8.5% |
+
+`python -m p5a.bar_check` applies rules to our labels and compares them with human chords: 157 aligned sections, 91 songs. Exact agreement without rules is 82.8%.
+
+| Rule | Change in agreement (95% interval) |
+|---|---|
+| Change on beat 2 moved to beat 1 | -0.8 (-1.3 to -0.4) |
+| Change on beat 4 removed | -0.5 (-0.9 to -0.1) |
+| Bar gets its chord if that fills 3+ beats | -1.4 (-2.1 to -0.8) |
+| Every bar gets its longest chord | -13.9 (-16.5 to -11.6) |
+
+- So **don't relabel bars with hard rules**. Changes on beat 3 are normal (19% of human bars).
+- Wrong bar lines don't explain it: ours match the human ones in 122 of 128 sections.
+- Limits: placement was fitted on the unruled labels, which favours them slightly. These are well-known songs, so rarer songs may have more mistakes. Sections of one song are not independent.
+- The old Jamendo labels look worst: only 45% of their changes are on beat 1, against 67% for human labels and 63% for the new songs.
+
+### Plan
+- **Done in R03, partial credit (results above):** `J_soft` = `J_ft` with soft targets instead of uniform label smoothing. The true chord keeps most of the probability; the rest is shared by similarity: chord tones in common, same function (I/vi/iii tonic, IV/ii predominant, V/vii dominant), same root. Fix the similarity table before training and pick its strength on validation (start with 10% and 25% to other chords, one seed each).
+  - Report exact accuracy (still decides), function accuracy, and a partial-credit score using the same table. The partial-credit score favours this model by design, so it can't be the reason to choose it.
+- **Done in R02, chord timing without retraining (results above):** decode predictions with a harmonic rhythm prior: changing chord is cheap on beat 1, dearer on beat 3, dearest on beats 2 and 4. Learn the costs from Hooktheory; test on the saved models, validation first. An earlier CRF (`E_crf`) is the comparison to look at.
+- **R04, chord timing in the labels:** give odd short changes less weight in training, or soft targets split between the two chords, instead of overwriting them. Also train once with the "3+ beats" rule on training labels only, since Pasan asked for it. Try dropping or down-weighting old Jamendo.
+- Never change validation or test labels: `auto_eval_hash.json` guards them. If cleaned labels are also scored, report them as an extra column.
+- **Later:** separate outputs for root, chord family and function; common progressions and cadences at phrase ends.
+
+### Function-level model (assessed 27 Dec, before R04 finished)
+Pasan asked for a model that predicts tonic / predominant / dominant instead of Roman numerals. Numbers from `python -m p5a.function_check` and `p5a.function_flow` (saved models, no training), validation / test:
+- **Phase 3** (`experiments/pasan/notebooks/03_phase3_transformer_development.ipynb`, other data and split): function-only Transformer 57.7% (unweighted), against 49.8% for always tonic. Weighted, transition-loss and half-bar versions were no better on accuracy (56.5%, 56.5%, 55.6%).
+- **Now, without a special model:** summing the R02 mix's numeral probabilities per function gives 55.1 / 56.1% (always tonic 48.8 / 50.6%), and 1.3 / 2.2 points more than taking the function of the predicted numeral. So always sum when reporting function.
+- **R01 `FuncFirst` function head** equals summed `J_ft`: -0.06 (-0.63 to +0.46) / +0.44 (-0.01 to +0.93). Training on function gave no better function.
+- **Choosing the function first** and then a numeral inside it costs 1.0 point on validation (0.5 to 1.6) and changes nothing on test.
+- **If the true function were given,** numerals would reach 65 / 60%. So function is where the information is missing: about 83% of tonic beats are found, but only 26-28% of predominant and 32-34% of dominant ones.
+- **Theory map** (adds III, III7 and G#dim as dominants of the relative minor, iii as tonic; other chords stay "other"): 51.4 / 50.1% against 44.3 / 44.6% for always tonic. Harder than the scale-degree map, so do not compare across maps.
+- **Function progressions** learned from Hooktheory (T goes to PD, PD to T or D, D to T) add nothing when decoding: +0.01 (-0.23 to +0.26) on validation at the best strength. The control with no preferred direction does the same.
+- **Judgement:** useful as a simpler output (function plus suggested chords), unlikely to raise numeral accuracy by itself. Only new information (whole song, phrase ends, repeated sections) could change that.
+
+### Chord-variety filter (Pasan's question, 27 Dec; tested in R05: does not help)
+- His Phase 3 rules: songs need 4+ chord roots that each last 2+ s and 1%+ of the chord time; windows need 2+ such roots and 2+ root changes. A later filter dropped windows whose longest chord lasts 6+ bars, or 4+ bars and twice the median of the others (1,754 of 6,282 training windows).
+- Now: the extraction has no variety rule, `medium` needs 2+ chords per window, `loose` needs none, and nothing limits one dominant chord. Old Jamendo uses the 6,282 windows from before the later filter.
+- `python -m p5a.variety_check` counts what such rules would cut (`runs/auto/variety_check.json`).
+- Candidate test: apply it to training songs only, or down-weight those songs. Never filter validation or test.
+
+### Is about 37% low? (Pasan's question, 27 Dec)
+Checked with `p5a.paper_check val|hook` and `p5a.yeh_check` (R04 `J_ft`, seeds averaged, no training).
+- **Published exact accuracy, melody only:** [Yeh et al. 2020](https://arxiv.org/abs/2001.02360), Hooktheory, 48 triads, one per half bar, true key given: HMM 31%, BiLSTM 35%, MTHarmonizer 38%. [Zeng and Lau 2021](https://www.mdpi.com/2079-9292/10/20/2469), Hooktheory, 84 chords: 28% LSTM, 29% BiLSTM+BGS, 37.4% theirs, with the true chord boundaries given. [Lim et al. 2017](https://arxiv.org/abs/1712.01011) is higher, but uses 24 chords, one per bar, major-key lead sheets only, over 60% of them C, F or G.
+- **Ours, scored close to Yeh:** 40.0% on held-out Hooktheory sections (48 triads per half bar; most common chord 20.4%). Other split and minor-key handling, so "same level", not "better".
+- **Ours, 84 chords per beat on Hooktheory:** 37.6% with human melody, chords and key, against 37.5% on our validation songs. So extraction noise is not the main limit.
+- **The right chord is in our top 3 for 70% of beats** and in the top 5 for 85% (validation).
+- **Teacher forcing:** if the true earlier chords are given, the same model scores 84% on validation, and simply repeating the previous true chord scores 74%. At chord changes it is 45%. Never compare such scores with melody-only ones.
+- Merging to 24 major/minor chords adds only 2 points, one chord per bar adds nothing: chord detail is not the problem, the root is.
+- **Report from now on:** top-3 accuracy next to exact accuracy.
+
+### Papers
+- "Style VT" was not found under that name. It may be STHarm/VTHarm (Rhyu et al., "Translating Melody to Chord"), which `system.md` cites. That paper has not been read, so whether it gives partial credit is unknown. Ask Pasan if he has a link.
+- [From Discord to Harmony](https://arxiv.org/abs/2509.01588) (2025, chords from audio): soft targets weighted by how consonant the notes are. Gains were small, about 0.5 points for basic chords and 1.5 for sevenths, with no seeds or intervals reported. Its formula moves a lot of probability: by our calculation a setting of 0.1 leaves only about 59% on the true class.
+- [Yeh et al.](https://arxiv.org/abs/2001.02360): a BiLSTM trained on chord and function together (function loss weight 1.5). Similar to our `FuncFirst`; it teaches function but gives no partial credit between chords.
