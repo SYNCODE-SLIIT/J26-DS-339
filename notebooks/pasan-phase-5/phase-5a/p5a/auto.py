@@ -200,7 +200,7 @@ def varied(y, off, src):
 class Store:
     """Memory-mapped training windows, so parallel runs share one copy of the arrays."""
 
-    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False, mel_key=0.0):
+    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False, mel_key=0.0, cw=0.0):
         z = np.load(STORE / "index.npz")
         t = lambda k: torch.from_numpy(np.load(STORE / f"{k}.npy", mmap_mode="c"))
         self.X, self.y, self.pos, self.meter, self.L, self.rel = t("X"), t(labels), t("pos"), t("meter"), L, None
@@ -209,6 +209,11 @@ class Store:
         self.shift = t("key_shift") if mel_key else None
         self.genre, self.end = torch.from_numpy(z["genre"]), torch.from_numpy(z["off"][1:])
         w, src = z[level], z["source"]
+        self.cw = None
+        if cw:
+            n = torch.bincount(self.y[self.y >= 0], minlength=84).float()
+            c = (n.sum() / n.clamp(min=50)) ** cw
+            self.cw = c / (c * n).sum() * n.sum()
         if variety:
             w = w[varied(np.load(STORE / "y.npy", mmap_mode="r"), z["off"], src)[w[:, 1]]]
         k = src[w[:, 1]]
@@ -227,6 +232,8 @@ class Store:
         if self.w is not None:  # how much each beat counts in the loss
             q = (self.start[idx][:, None] + torch.arange(self.L)).clamp(max=len(self.w) - 1)
             b["w"] = self.w[q]
+        if self.cw is not None:
+            b["w"] = b.get("w", 1) * self.cw[b["y"].clamp(min=0)]
         if self.shift is not None:
             from .keyfinder import roll
             q = self.start[idx][:, None] + torch.arange(self.L)
@@ -234,6 +241,60 @@ class Store:
             d = self.shift[q] * (torch.rand(len(idx), 1) < self.mel_key)
             b["X"], b["y"] = roll(b["X"], b["y"], d)
         return b
+
+
+class Long(Store):
+    """Windows of up to L beats, each batch cut to its longest window and holding at most `room` beats.
+    A window longer than 64 beats is drawn with probability 64 / length, so every source keeps the share of beats it has
+    with 64-beat windows (Hooktheory entries are short and would otherwise nearly vanish).
+    whole=True: every song that has a qualifying window is read from its first downbeat to its end, twice per epoch."""
+
+    def __init__(self, *a, L=256, room=3200, whole=False, **kw):
+        super().__init__(*a, L=L, **kw)
+        self.room, self.whole = room, whole
+        if whole:
+            off = torch.cat([torch.zeros(1, dtype=torch.long), self.end])
+            self.sid = self.sid.unique().repeat(2)
+            self.start = torch.stack([off[i] + (self.pos[off[i]:off[i + 1]] == 0).nonzero()[0, 0] for i in self.sid.tolist()])
+        self.len = (self.end[self.sid] - self.start).clamp(max=L)
+
+    def batches(self, n):
+        i = torch.randperm(len(self))[:n]
+        if not self.whole:
+            i = i[torch.rand(len(i)) < 64 / self.len[i]]
+        i = i[(self.len[i] * (1 + 0.2 * torch.rand(len(i)))).argsort()]
+        out, cur, top = [], [], 0
+        for j, l in zip(i.tolist(), self.len[i].tolist()):
+            if cur and max(top, l) * (len(cur) + 1) > self.room:
+                out.append(torch.tensor(cur))
+                cur, top = [], 0
+            cur.append(j)
+            top = max(top, l)
+        out.append(torch.tensor(cur))
+        return [out[k] for k in torch.randperm(len(out))]
+
+    def steps(self, n):
+        g = torch.random.get_rng_state()
+        k = len(self.batches(n))
+        torch.random.set_rng_state(g)
+        return k
+
+    def batch(self, idx):
+        self.L = int(self.len[idx].max())
+        return super().batch(idx)
+
+
+class WholeSongs(Corpus):
+    """Validation and test songs in one window each, a few songs at a time."""
+    bs = 8
+
+    def __init__(self, P):
+        super().__init__(P, L=4096, hop=4096, level="loose", train=False, device=DEV)
+        self.len = self.end[self.sid] - self.start
+
+    def batch(self, idx):
+        self.L = int(self.len[idx].max())
+        return super().batch(idx)
 
 
 # ---------------------------------------------------------------- models
@@ -339,9 +400,16 @@ MODELS = {
     "J_var": dict(data=dict(variety=True)),          # new songs with under 4 chords, or one chord over half the song, are left out
     # Longer context: starts from J_ft's first stage (same run and seed) and does only the second stage, on 256-beat windows.
     "J_long": dict(L=256, joint="J_ft"),
+    # J_long with common chords counting less: a beat's loss weight is (1 / frequency of its true chord) ** cw, averaging 1.
+    # `class_weight` in fit is not used: it also weights the label smoothing, which pushes probability to very rare chords.
+    "J_cw25": dict(L=256, joint="J_ft", data=dict(cw=0.25)),
+    "J_cw50": dict(L=256, joint="J_ft", data=dict(cw=0.5)),
     # Half of the training windows use the key found from the melody alone; the best epoch is chosen with that key too.
     "J_key": dict(L=256, joint="J_ft", data=dict(mel_key=0.5), val="val_melkey"),
     "BiLSTM_key": dict(cls=BiLSTM, joint="BiLSTM", data=dict(mel_key=0.5), val="val_melkey"),
+    # R10: the first stage also uses windows of up to 256 beats; then whole songs (J_full) or 256 beats (BiLSTM_long).
+    "J_full": dict(long=256, whole=True),
+    "BiLSTM_long": dict(cls=BiLSTM, long=256, L=256),
 }
 
 
@@ -357,7 +425,9 @@ def evals():
     return pickle.loads((STORE / "eval.pkl").read_bytes())
 
 
-def corpus(P, L=64):
+def corpus(P, L=64, whole=False):
+    if whole:
+        return WholeSongs(P)
     return Corpus(P, L=L, hop=L // 2, level="loose", train=False, device=DEV)  # every beat is predicted about twice
 
 
@@ -378,11 +448,24 @@ def train(run, name, seed):
         _, _, r2, _, _ = fit(tag, b, va, m, epochs=14, patience=4, lr=2e-4, bs=64 // k, per_epoch=len(b) // k, seed=seed, init=c["model"], verbose=True)
         print("DONE", tag, f"tuned={r2['acc']:.4f} (ep {r2['epoch']}, {b.n_songs} songs)")
         return
-    a = Store([0, 1, 2], "loose", first, new_share=0.35, **extra)
-    _, _, r1, _, _ = fit(tag + "_joint", a, va, m, epochs=14, patience=4, per_epoch=20000, seed=seed, verbose=True)
-    b = Store([0], "medium", first, **extra)
-    init = {k: v.clone() for k, v in m.state_dict().items()}
-    _, _, r2, _, _ = fit(tag, b, va, m, epochs=14, patience=4, lr=2e-4, seed=seed, init=init, verbose=True)
+    long, whole = MODELS[name].get("long"), MODELS[name].get("whole")
+    a = (Long if long else Store)([0, 1, 2], "loose", first, new_share=0.35, L=long or 64, **extra)
+    f = CKPT / f"{tag}_joint.pt"
+    if f.exists():  # the first stage was already finished in an interrupted run
+        c = torch.load(f, weights_only=False)
+        r1 = c["result"]
+        m.load_state_dict(c["model"])
+    else:
+        _, _, r1, _, _ = fit(tag + "_joint", a, corpus(evals()["val"], long) if long else va, m, epochs=14, patience=4, per_epoch=20000, seed=seed, verbose=True)
+    init, kw = {k: v.clone() for k, v in m.state_dict().items()}, {}
+    if whole:
+        b, va = Long([0], "medium", first, L=4096, whole=True, room=4096, **extra), corpus(evals()["val"], whole=True)
+    elif long:  # same second stage as J_long
+        b = Store([0], "medium", first, L=long, **extra)
+        kw = dict(bs=64 * 64 // long, per_epoch=len(b) * 64 // long)
+    else:
+        b = Store([0], "medium", first, **extra)
+    _, _, r2, _, _ = fit(tag, b, va, m, epochs=14, patience=4, lr=2e-4, seed=seed, init=init, verbose=True, **kw)
     print("DONE", tag, f"joint={r1['acc']:.4f} (ep {r1['epoch']}, repeat {a.repeat}) tuned={r2['acc']:.4f} (ep {r2['epoch']}, {b.n_songs} songs)")
 
 
@@ -423,8 +506,8 @@ def test(run, names, mix_only=False):
             for t, q in pickle.loads(avg.read_bytes()).items():
                 mix.setdefault(t, (C[t.removesuffix("_shuffled")], []))[1].append(q)
             continue
-        L = MODELS[n].get("L", 64)
-        Cn = C if L == 64 else {k: corpus(v, L) for k, v in E.items()}
+        L, whole = MODELS[n].get("L", 64), MODELS[n].get("whole", False)
+        Cn = C if L == 64 and not whole else {k: corpus(v, L, whole) for k, v in E.items()}
         for p in files:
             m = make(n)
             m.load_state_dict(torch.load(p, weights_only=False)["model"])

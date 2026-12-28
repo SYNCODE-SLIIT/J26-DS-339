@@ -1,0 +1,212 @@
+{
+ "fitted loops": {
+  "per_song": 39.1,
+  "per_8_bars": 42.7,
+  "each": [
+   35.3,
+   26.4,
+   24.4
+  ],
+  "melody": [
+   67.4,
+   50.2,
+   48.5
+  ],
+  "one_chord": [
+   69.6,
+   50.0,
+   31.8
+  ],
+  "chords": [
+   4.3,
+   2.4,
+   3.1
+  ],
+  "order_best": 52.5,
+  "loops_minus_this": {
+   "best": [
+    0.0,
+    0.0
+   ],
+   "b8": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "fitted loops, any number of chords": {
+  "per_song": 39.1,
+  "per_8_bars": 42.6,
+  "each": [
+   35.3,
+   26.4,
+   24.4
+  ],
+  "melody": [
+   67.4,
+   50.2,
+   48.1
+  ],
+  "one_chord": [
+   69.6,
+   50.0,
+   48.1
+  ],
+  "chords": [
+   4.3,
+   2.4,
+   2.5
+  ],
+  "order_best": 51.7,
+  "loops_minus_this": {
+   "best": [
+    -0.2,
+    0.4
+   ],
+   "b8": [
+    -0.2,
+    0.4
+   ]
+  }
+ },
+ "earlier alternatives": {
+  "per_song": 37.3,
+  "per_8_bars": 42.5,
+  "each": [
+   35.3,
+   18.9,
+   15.8
+  ],
+  "melody": [
+   67.4,
+   57.9,
+   51.5
+  ],
+  "one_chord": [
+   69.6,
+   23.8,
+   11.7
+  ],
+  "chords": [
+   4.3,
+   6.6,
+   7.3
+  ],
+  "order_best": 50.1,
+  "loops_minus_this": {
+   "best": [
+    1.0,
+    2.8
+   ],
+   "b8": [
+    -0.7,
+    1.1
+   ]
+  }
+ },
+ "loop + earlier alternative": {
+  "per_song": 38.3,
+  "per_8_bars": 42.9,
+  "each": [
+   35.3,
+   26.4,
+   18.9
+  ],
+  "melody": [
+   67.4,
+   50.2,
+   57.9
+  ],
+  "one_chord": [
+   69.6,
+   50.0,
+   23.8
+  ],
+  "chords": [
+   4.3,
+   2.4,
+   6.6
+  ],
+  "order_best": 52.0,
+  "loops_minus_this": {
+   "best": [
+    0.1,
+    1.8
+   ],
+   "b8": [
+    -1.0,
+    0.7
+   ]
+  }
+ },
+ "pop loops": {
+  "per_song": 37.1,
+  "per_8_bars": 39.8,
+  "each": [
+   35.3,
+   17.2,
+   16.3
+  ],
+  "melody": [
+   67.4,
+   42.3,
+   41.8
+  ],
+  "one_chord": [
+   69.6,
+   0.0,
+   0.0
+  ],
+  "chords": [
+   4.3,
+   4.0,
+   4.0
+  ],
+  "order_best": 51.6,
+  "loops_minus_this": {
+   "best": [
+    1.0,
+    3.1
+   ],
+   "b8": [
+    1.9,
+    4.1
+   ]
+  }
+ },
+ "loops fitted to misplaced melody": {
+  "per_song": 38.1,
+  "per_8_bars": 41.6,
+  "each": [
+   35.3,
+   24.0,
+   21.7
+  ],
+  "melody": [
+   67.4,
+   46.5,
+   46.2
+  ],
+  "one_chord": [
+   69.6,
+   51.4,
+   29.9
+  ],
+  "chords": [
+   4.3,
+   2.3,
+   3.0
+  ],
+  "order_best": 52.2,
+  "loops_minus_this": {
+   "best": [
+    0.2,
+    1.9
+   ],
+   "b8": [
+    0.3,
+    2.0
+   ]
+  }
+ }
+}

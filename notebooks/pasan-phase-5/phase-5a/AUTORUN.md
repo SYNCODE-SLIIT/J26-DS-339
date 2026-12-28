@@ -14,7 +14,9 @@ A run happens every 6 hours while the Claude session is open.
 ## Current state
 | | |
 |---|---|
-| Latest finished run | R07 (same data as R06, files under `runs/auto/R06`; no notebook) |
+| Latest finished run | R09 (R07 to R09 use the R06 data, files under `runs/auto/R06`; no notebooks) |
+| Three suggestions per song | `loopfit.three`: safe version + two fitted four-bar loops (R09); listening examples in `suggestions/` |
+| **In progress** | R10, started 28 Dec about 17:40 (see the R10 entry). After it: R11, R12, R13, in that order, reporting to Pasan after each |
 | Schedule | The 6-hour recurring job was cancelled by Pasan on 28 Dec. Runs now happen only when asked |
 | Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
 | Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
@@ -43,7 +45,7 @@ $P -c "from p5a.auto_report import notebook; notebook('R02', ['J_ft','NEWMODEL']
 ```
 `diff(load('R02'), 'J_ft', load('R01'), 'J_ft', 'val')` in `p5a/auto_report.py` compares two runs.
 
-- **Check first whether extraction is running** (`pgrep -fl "extraction/run.py"`). Pasan stopped it on 27 Dec, before 15:28, and asked for faster training. It was running again at 18:33, and he cancelled it again before 21:56 and asked for speed. It restarted at 23:29 on 27 Dec and was still running at 08:56 on 28 Dec.
+- **Check first whether extraction is running** (`pgrep -fl "extraction/run.py"`). Pasan stopped it on 27 Dec, before 15:28, and asked for faster training. It was running again at 18:33, and he cancelled it again before 21:56 and asked for speed. It restarted at 23:29 on 27 Dec and was still running at 08:56 on 28 Dec. It was off around midday and restarted at 17:34 on 28 Dec.
   - **Extraction stopped:** `FAST=1 ./auto_train.sh RUN 4 NAME...` uses normal priority. With 4 trainings an epoch of the joint stage takes about 75 s, against about 330-350 s at background priority. 6 at once also works: about 80 s, or 100 s while scoring scripts run beside them.
   - **Extraction running:** use the default mode, described below. If it restarts during a fast run, stop those trainings and rerun without `FAST=1` (finished seeds are kept, unfinished ones start over).
   - `taskpolicy -B` did not speed up trainings that had been started at background priority; they had to be restarted.
@@ -174,9 +176,52 @@ Partial credit in training. Exact accuracy, function accuracy and the partial-cr
 - **Combining the two likeliest keys** (`p5a.newkey`): with `J_long+BiLSTM` +1.15 on validation (0.35 to 2.05), +0.87 on test (0.19 to 1.57) over the old finder. Three keys are no better. `p5a.keymix` (model confidence as key evidence) gave nothing on held-out validation songs.
 - **Training on melody-only keys** (`J_key`, `BiLSTM_key`: second stage only, half of the windows in the melody-only frame, best epoch chosen with that key; 28% of windows actually differ): with two keys combined +0.31 on validation (-0.16 to +0.81), +0.42 on test (0.02 to 0.80). With the normal key -0.24 on validation (-0.64 to +0.15). A small gain that is not certain; most of the improvement comes from the key finder.
 
+### R08 (28 Dec 2026, same data as R06; asked for by Pasan)
+Common chords count less in training: `J_cw25` / `J_cw50` = `J_long` with loss weight (1 / frequency of the true chord) to the power 0.25 / 0.5, 3 seeds each. `python -m p5a.variety_report val|test`. "One chord" = songs where one chord covers over half the predicted beats (true 20 / 18%).
+
+| Averaged with `BiLSTM` | Val exact | Test exact | Val chords per song | Val one chord | Test one chord |
+|---|---|---|---|---|---|
+| `J_long` | 38.38% | 35.32% | 4.0 | 71% | 70% |
+| `J_cw25` | 38.36% | 35.26% | 4.2 | 70% | 65% |
+| `J_cw50` | 38.22% | 35.05% | 4.4 | 64% | 61% |
+| `J_long`, frequency 0.2 when predicting | 38.39% | 35.18% | 4.3 | 67% | 63% |
+| `J_long`, frequency 0.3 when predicting | 38.34% | 35.06% | 4.5 | 66% | 62% |
+
+- **Not worth training:** the free adjustment when predicting gives about the same variety for the same accuracy. `J_cw50` alone loses 1.8 points on test (1.1 to 2.5).
+- Melody fit stays 65-66% (validation). Chord order above shuffled order does not improve on validation.
+- **Mistake fixed:** `fit(class_weight=...)` also weights the label smoothing, which pushes probability to very rare chords (loss 5.5 instead of 2.6). The six trainings were stopped after one epoch and restarted with weights per beat. Any older run that used `class_weight` together with label smoothing has this effect.
+
+### R09 (28 Dec 2026, same data as R06; asked for by Pasan)
+Three complete progressions per song, no training. `best of 3` lets the listener pick the closest one, so it is always higher than one answer; compare it only with other sets of three that share the same safe version.
+
+| Safe version plus two alternatives | Val, one pick per song | Test | Val singing only | Test singing only |
+|---|---|---|---|---|
+| Safe version alone | 38.4% | 35.3% | 35.2% | 33.0% |
+| **Two fitted loops** (`p5a.loopfit`) | **42.9%** | **39.1%** | **38.8%** | **35.7%** |
+| Two famous loops (I V vi IV, vi IV I V) | 40.6% | 37.1% | 37.2% | 34.6% |
+| Diverse paths (`p5a.suggest`) | 40.6% | 37.3% | 37.7% | 34.8% |
+
+- **Fitted loops:** one chord per bar, four bars, repeated through the song; the model's log-probabilities are added over all repeats (frequency power 0.5, no Hooktheory move score, one loop per song; chosen from 18 settings on validation). The second loop needs 3+ different chords and must differ from the first in 2+ bars. Against famous loops: +1.0 to +3.5 on validation, +1.0 to +3.1 on test, -0.1 to +2.1 on test with singing only.
+- Requiring 3+ chords costs 0.8 points on validation (0.3 to 1.4), nothing on test; kept for musical reasons.
+- A loop alone scores 28.3 / 26.4% exact, well below the safe version. Loops fit the melody less (50%, real 53%, safe 65%), and the first has only 2.4 chords on average.
+- Loops fitted to the song's own melody moved by some bars and two beats still reach 42.7% (val), so much of the gain comes from repeating the song's common chords, not from exact placement.
+- Diverse paths beat the controls only when choosing every 4 or 8 bars, and often replaced one held chord by another.
+- `python -m p5a.listen` writes `suggestions/`: 6 random test songs, 5 blinded versions each (`listening_test.html`, `answer_key.json`, `chord_sheets.md`). Song melodies are synthesised from the extracted singing. Nobody has listened to them yet.
+
+### R10 (28 Dec 2026, R06 data): whole-song context — IN PROGRESS
+Pasan approved a plan of four runs (R10 to R13), one at a time. Baseline for all: the R06 mix `J_long+BiLSTM`, 38.38 / 35.32%.
+- **`J_full`:** first stage on windows of up to 256 beats, second stage on whole songs, each read twice per epoch. Scored on whole songs.
+- **`BiLSTM_long`:** first stage on windows of up to 256 beats, second stage like `J_long` (256 beats).
+- **Source mix kept:** Hooktheory clips are short, so windows are grouped by length and drawn so that each source keeps its share of beats (54 / 30 / 15%, as with 64 beats). Class `Long` in `p5a/auto.py`.
+- **Success, fixed before training:** `J_full+BiLSTM_long` beats 38.38% on validation with the interval above 0, and test is not worse. Also report songs where one chord takes over half the beats (R06 mix 71.3 / 69.6%, true 19.6 / 17.8%).
+- **Checked before training:** old scores reproduce exactly after the code change; both models ran through every stage in miniature; `r10_report check` gives the R06 numbers.
+- **To finish:** `./auto_train.sh R10 3 J_full BiLSTM_long` (safe to rerun, finished stages are kept), then `python -m p5a.auto test R10 J_full BiLSTM_long`, then `python -m p5a.r10_report`.
+- **Before R11:** the 55.1% function baseline in the plan is from the R02 mix; the R06 mix already gives 55.5 / 56.4%, so compare with that or R10. `FuncFirst` (R01) already trained on function and gave no better function.
+
 ## Next plan
 - Best when the normal key is available: `J_long+BiLSTM`. Best for singing alone: `J_key+BiLSTM_key` with the learned key finder.
-- Next ideas: class weights in the loss (`class_weight` in `fit`) for variety; longer windows in the first stage or the `BiLSTM`; improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key); several alternative progressions as output.
+- For more variety, use `balance.adjust(q, 'freq', 0.3)` on the probabilities; training for it (R08) was no better.
+- Next ideas: run the listening test in `suggestions/`; train a model on loops or whole-song repeats, since pooling repeats helped; longer windows in the first stage or the `BiLSTM`; improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key).
 - `J_long` and `J_key` need only `J_ft`'s first stage. More songs have not helped in five runs, so rebuild only now and then.
 - Chord timing in the labels is settled (R04: no change). Next after R05: whole-song context or melody-only keys. Dropping old Jamendo is still untested.
 - **Function model, now planned for R07 (Pasan's idea, 27 Dec; see "Function-level model" below):** train a function-only model (`FuncOnly`) with whole-song context if feasible, and refresh `BiLSTM`. It has to beat the function obtained by summing the numeral mix's probabilities, on validation.

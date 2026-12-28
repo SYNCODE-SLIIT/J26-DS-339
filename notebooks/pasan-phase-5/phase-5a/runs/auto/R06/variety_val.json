@@ -1,0 +1,422 @@
+{
+ "J_long": {
+  "exact": 37.72,
+  "order": 48.0,
+  "order_above_shuffled": 0.34,
+  "moves1": 9.0,
+  "moves4": 13.99,
+  "melody": 64.85,
+  "changes": 0.8,
+  "uniq": 3.63,
+  "one_chord": 72.25,
+  "top3": 69.84,
+  "d_exact": [
+   0.0,
+   0.0
+  ],
+  "d_moves1": [
+   0.0,
+   0.0
+  ],
+  "d_order": [
+   0.0,
+   0.0
+  ],
+  "d_one_chord": [
+   0.0,
+   0.0
+  ]
+ },
+ "J_cw25": {
+  "exact": 37.42,
+  "order": 48.0,
+  "order_above_shuffled": 0.42,
+  "moves1": 9.11,
+  "moves4": 14.23,
+  "melody": 65.85,
+  "changes": 0.84,
+  "uniq": 4.06,
+  "one_chord": 69.38,
+  "top3": 69.8,
+  "d_exact": [
+   -0.67,
+   0.02
+  ],
+  "d_moves1": [
+   -0.19,
+   0.39
+  ],
+  "d_order": [
+   -0.14,
+   0.28
+  ],
+  "d_one_chord": [
+   -6.7,
+   0.96
+  ]
+ },
+ "J_cw50": {
+  "exact": 37.09,
+  "order": 47.8,
+  "order_above_shuffled": 0.19,
+  "moves1": 9.66,
+  "moves4": 14.93,
+  "melody": 66.16,
+  "changes": 0.91,
+  "uniq": 4.42,
+  "one_chord": 66.03,
+  "top3": 68.86,
+  "d_exact": [
+   -1.37,
+   0.08
+  ],
+  "d_moves1": [
+   0.02,
+   1.39
+  ],
+  "d_order": [
+   -0.48,
+   0.17
+  ],
+  "d_one_chord": [
+   -11.48,
+   -0.48
+  ]
+ },
+ "J_long+BiLSTM": {
+  "exact": 38.38,
+  "order": 49.3,
+  "order_above_shuffled": 0.56,
+  "moves1": 9.11,
+  "moves4": 14.2,
+  "melody": 65.18,
+  "changes": 0.72,
+  "uniq": 4.0,
+  "one_chord": 71.29,
+  "top3": 70.54,
+  "d_exact": [
+   0.0,
+   0.0
+  ],
+  "d_moves1": [
+   0.0,
+   0.0
+  ],
+  "d_order": [
+   0.0,
+   0.0
+  ],
+  "d_one_chord": [
+   0.0,
+   0.0
+  ]
+ },
+ "J_cw25+BiLSTM": {
+  "exact": 38.36,
+  "order": 49.5,
+  "order_above_shuffled": 0.34,
+  "moves1": 9.19,
+  "moves4": 14.26,
+  "melody": 65.57,
+  "changes": 0.74,
+  "uniq": 4.22,
+  "one_chord": 69.86,
+  "top3": 70.64,
+  "d_exact": [
+   -0.15,
+   0.11
+  ],
+  "d_moves1": [
+   -0.09,
+   0.24
+  ],
+  "d_order": [
+   -0.43,
+   -0.03
+  ],
+  "d_one_chord": [
+   -3.83,
+   0.48
+  ]
+ },
+ "J_cw50+BiLSTM": {
+  "exact": 38.22,
+  "order": 49.8,
+  "order_above_shuffled": 0.39,
+  "moves1": 9.33,
+  "moves4": 14.5,
+  "melody": 65.89,
+  "changes": 0.76,
+  "uniq": 4.39,
+  "one_chord": 63.64,
+  "top3": 70.5,
+  "d_exact": [
+   -0.5,
+   0.15
+  ],
+  "d_moves1": [
+   -0.1,
+   0.54
+  ],
+  "d_order": [
+   -0.41,
+   0.07
+  ],
+  "d_one_chord": [
+   -12.44,
+   -3.35
+  ]
+ },
+ "J_long+BiLSTM, freq 0.1": {
+  "exact": 38.44,
+  "order": 49.4,
+  "order_above_shuffled": 0.4,
+  "moves1": 9.29,
+  "moves4": 14.36,
+  "melody": 65.35,
+  "changes": 0.73,
+  "uniq": 4.14,
+  "one_chord": 69.86,
+  "top3": 70.58,
+  "d_exact": [
+   -0.04,
+   0.15
+  ],
+  "d_moves1": [
+   0.04,
+   0.33
+  ],
+  "d_order": [
+   -0.35,
+   0.04
+  ],
+  "d_one_chord": [
+   -3.83,
+   0.48
+  ]
+ },
+ "J_long+BiLSTM, freq 0.2": {
+  "exact": 38.39,
+  "order": 49.6,
+  "order_above_shuffled": 0.39,
+  "moves1": 9.5,
+  "moves4": 14.6,
+  "melody": 65.61,
+  "changes": 0.76,
+  "uniq": 4.3,
+  "one_chord": 66.99,
+  "top3": 70.57,
+  "d_exact": [
+   -0.17,
+   0.17
+  ],
+  "d_moves1": [
+   0.18,
+   0.61
+  ],
+  "d_order": [
+   -0.38,
+   0.04
+  ],
+  "d_one_chord": [
+   -7.66,
+   -0.96
+  ]
+ },
+ "J_long+BiLSTM, freq 0.3": {
+  "exact": 38.34,
+  "order": 49.8,
+  "order_above_shuffled": 0.43,
+  "moves1": 9.69,
+  "moves4": 14.85,
+  "melody": 65.95,
+  "changes": 0.78,
+  "uniq": 4.48,
+  "one_chord": 66.03,
+  "top3": 70.42,
+  "d_exact": [
+   -0.36,
+   0.24
+  ],
+  "d_moves1": [
+   0.26,
+   0.89
+  ],
+  "d_order": [
+   -0.37,
+   0.1
+  ],
+  "d_one_chord": [
+   -9.57,
+   -1.44
+  ]
+ },
+ "J_long+BiLSTM, freq 0.4": {
+  "exact": 38.07,
+  "order": 49.8,
+  "order_above_shuffled": 0.35,
+  "moves1": 9.71,
+  "moves4": 14.78,
+  "melody": 66.38,
+  "changes": 0.82,
+  "uniq": 4.76,
+  "one_chord": 63.16,
+  "top3": 69.88,
+  "d_exact": [
+   -0.76,
+   0.08
+  ],
+  "d_moves1": [
+   0.21,
+   1.01
+  ],
+  "d_order": [
+   -0.45,
+   0.05
+  ],
+  "d_one_chord": [
+   -12.92,
+   -3.35
+  ]
+ },
+ "J_long+BiLSTM, freq 0.5": {
+  "exact": 37.52,
+  "order": 49.6,
+  "order_above_shuffled": 0.38,
+  "moves1": 9.78,
+  "moves4": 14.91,
+  "melody": 66.81,
+  "changes": 0.85,
+  "uniq": 5.1,
+  "one_chord": 58.37,
+  "top3": 69.08,
+  "d_exact": [
+   -1.48,
+   -0.3
+  ],
+  "d_moves1": [
+   0.13,
+   1.24
+  ],
+  "d_order": [
+   -0.46,
+   0.11
+  ],
+  "d_one_chord": [
+   -18.66,
+   -7.66
+  ]
+ },
+ "J_long, freq 0.2": {
+  "exact": 37.58,
+  "order": 47.9,
+  "order_above_shuffled": 0.31,
+  "moves1": 9.1,
+  "moves4": 14.2,
+  "melody": 65.31,
+  "changes": 0.83,
+  "uniq": 3.9,
+  "one_chord": 70.81,
+  "top3": 69.8,
+  "d_exact": [
+   -0.4,
+   0.08
+  ],
+  "d_moves1": [
+   -0.14,
+   0.31
+  ],
+  "d_order": [
+   -0.24,
+   0.18
+  ],
+  "d_one_chord": [
+   -4.31,
+   1.45
+  ]
+ },
+ "J_long, freq 0.3": {
+  "exact": 37.49,
+  "order": 47.9,
+  "order_above_shuffled": 0.38,
+  "moves1": 9.26,
+  "moves4": 14.47,
+  "melody": 65.55,
+  "changes": 0.85,
+  "uniq": 4.04,
+  "one_chord": 69.86,
+  "top3": 69.6,
+  "d_exact": [
+   -0.59,
+   0.08
+  ],
+  "d_moves1": [
+   -0.02,
+   0.5
+  ],
+  "d_order": [
+   -0.16,
+   0.24
+  ],
+  "d_one_chord": [
+   -6.22,
+   1.44
+  ]
+ },
+ "J_long, freq 0.4": {
+  "exact": 37.22,
+  "order": 47.7,
+  "order_above_shuffled": 0.26,
+  "moves1": 9.28,
+  "moves4": 14.5,
+  "melody": 65.89,
+  "changes": 0.88,
+  "uniq": 4.26,
+  "one_chord": 67.46,
+  "top3": 69.12,
+  "d_exact": [
+   -0.97,
+   -0.09
+  ],
+  "d_moves1": [
+   -0.07,
+   0.59
+  ],
+  "d_order": [
+   -0.31,
+   0.14
+  ],
+  "d_one_chord": [
+   -8.62,
+   -0.48
+  ]
+ },
+ "J_long, freq 0.5": {
+  "exact": 36.79,
+  "order": 47.4,
+  "order_above_shuffled": 0.34,
+  "moves1": 9.31,
+  "moves4": 14.45,
+  "melody": 66.17,
+  "changes": 0.92,
+  "uniq": 4.55,
+  "one_chord": 64.59,
+  "top3": 68.21,
+  "d_exact": [
+   -1.55,
+   -0.39
+  ],
+  "d_moves1": [
+   -0.12,
+   0.73
+  ],
+  "d_order": [
+   -0.25,
+   0.23
+  ],
+  "d_one_chord": [
+   -12.44,
+   -2.87
+  ]
+ }
+}

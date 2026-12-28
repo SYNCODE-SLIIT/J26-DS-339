@@ -30,11 +30,11 @@ def roll_batch(b, k):
 def predict(model, corpus, crf=None, steps=0, genre=None, guidance=1.0, shuffle=False, seed=0):
     """Per-song log-probabilities and predictions, averaging the overlapping windows that cover each beat."""
     model.eval()
-    N, L = len(corpus.y), corpus.L
+    N = len(corpus.y)
     acc = torch.zeros(N, 84, device=DEV)
     cnt = torch.zeros(N, 1, device=DEV)
     gen = torch.Generator().manual_seed(seed)
-    for idx in torch.arange(len(corpus), device=DEV).split(256):
+    for idx in torch.arange(len(corpus), device=DEV).split(getattr(corpus, "bs", 256)):
         b = corpus.batch(idx)
         if genre is not None:
             b["genre"] = genre.to(DEV)[None].expand(len(idx), -1)
@@ -49,8 +49,8 @@ def predict(model, corpus, crf=None, steps=0, genre=None, guidance=1.0, shuffle=
             lg = un + guidance * (lg - un)
         if steps:
             lg = iterative(model, b, steps)
-        q = corpus.start[idx][:, None] + torch.arange(L, device=DEV)
         ok = b["ok"]
+        q = corpus.start[idx][:, None] + torch.arange(ok.shape[1], device=DEV)
         acc.index_add_(0, q[ok], lg.log_softmax(-1)[ok])
         cnt.index_add_(0, q[ok], torch.ones(int(ok.sum()), 1, device=DEV))
     lp = (acc / cnt.clamp(min=1)).log_softmax(-1)
@@ -105,7 +105,9 @@ def fit(name, train, val, model, epochs=30, lr=6e-4, bs=64, wd=0.05, smooth=0.05
     ps = list(model.parameters()) + (list(layer.parameters()) if crf else [])
     opt = torch.optim.AdamW(ps, lr=lr, weight_decay=wd)
     n = min(per_epoch or len(train), len(train))
-    total = epochs * max(n // bs, 1)
+    own = getattr(train, "batches", None)  # a corpus may group its own windows into batches (longer windows of mixed length)
+    steps = train.steps(n) if own else max(n // bs, 1)
+    total = epochs * steps
     warm = min(200, total // 10)
     sch = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min((s + 1) / max(warm, 1), 0.5 * (1 + np.cos(np.pi * min(s / total, 1))) + 0.02))
@@ -118,7 +120,7 @@ def fit(name, train, val, model, epochs=30, lr=6e-4, bs=64, wd=0.05, smooth=0.05
     for ep in range(epochs):
         model.train()
         tot = 0.0
-        for idx in torch.randperm(len(train))[:n].to(DEV).split(bs):
+        for idx in own(n) if own else torch.randperm(len(train))[:n].to(DEV).split(bs):
             b = train.batch(idx)
             if transpose:
                 b = roll_batch(b, torch.randint(0, 12, (len(idx),), device=DEV))
@@ -156,7 +158,7 @@ def fit(name, train, val, model, epochs=30, lr=6e-4, bs=64, wd=0.05, smooth=0.05
             sch.step()
             tot += loss.detach()
         r, S = score(predict(model, val, crf=layer), val.songs)
-        hist.append(dict(epoch=ep + 1, loss=float(tot) / max(n // bs, 1), **r))
+        hist.append(dict(epoch=ep + 1, loss=float(tot) / steps, **r))
         if verbose:
             print(ep + 1, {k: round(hist[-1][k], 4) for k in ("loss", "acc", "root", "change_f1", "nll")}, round(time.time() - t0))
         v = -r["nll"] if select == "nll" else r[select]

@@ -1,0 +1,212 @@
+{
+ "ours": {
+  "safe": 38.4,
+  "best_of_3": 40.6,
+  "any_per_beat": 69.8,
+  "alternative_wins": 25.8,
+  "order_safe": 47.3,
+  "order_best": 53.1,
+  "each": [
+   38.4,
+   20.1,
+   16.6
+  ],
+  "melody": [
+   65.2,
+   55.5,
+   49.5
+  ],
+  "chords": [
+   4.0,
+   6.1,
+   6.8
+  ],
+  "one_chord": [
+   71.3,
+   38.8,
+   10.5
+  ],
+  "changes": [
+   0.72,
+   0.72,
+   0.8
+  ],
+  "same_as_safe": [
+   100.0,
+   1.5,
+   7.1
+  ],
+  "ours_minus_this": [
+   0.0,
+   0.0
+  ]
+ },
+ "2nd and 3rd best chord per beat": {
+  "safe": 38.4,
+  "best_of_3": 40.5,
+  "any_per_beat": 70.5,
+  "alternative_wins": 23.9,
+  "order_safe": 47.3,
+  "order_best": 52.3,
+  "each": [
+   38.4,
+   19.5,
+   12.7
+  ],
+  "melody": [
+   65.2,
+   55.1,
+   45.5
+  ],
+  "chords": [
+   4.0,
+   5.7,
+   6.5
+  ],
+  "one_chord": [
+   71.3,
+   37.8,
+   13.4
+  ],
+  "changes": [
+   0.72,
+   1.19,
+   1.48
+  ],
+  "same_as_safe": [
+   100.0,
+   0.0,
+   0.0
+  ],
+  "ours_minus_this": [
+   -0.2,
+   0.4
+  ]
+ },
+ "pop loops": {
+  "safe": 38.4,
+  "best_of_3": 40.6,
+  "any_per_beat": 56.2,
+  "alternative_wins": 16.7,
+  "order_safe": 47.3,
+  "order_best": 53.9,
+  "each": [
+   38.4,
+   17.5,
+   18.2
+  ],
+  "melody": [
+   65.2,
+   42.6,
+   42.4
+  ],
+  "chords": [
+   4.0,
+   4.0,
+   4.0
+  ],
+  "one_chord": [
+   71.3,
+   0.0,
+   0.0
+  ],
+  "changes": [
+   0.72,
+   0.97,
+   0.97
+  ],
+  "same_as_safe": [
+   100.0,
+   24.9,
+   23.8
+  ],
+  "ours_minus_this": [
+   -1.1,
+   1.0
+  ]
+ },
+ "alternatives moved": {
+  "safe": 38.4,
+  "best_of_3": 40.0,
+  "any_per_beat": 60.0,
+  "alternative_wins": 18.7,
+  "order_safe": 47.3,
+  "order_best": 52.9,
+  "each": [
+   38.4,
+   18.1,
+   16.2
+  ],
+  "melody": [
+   65.2,
+   42.8,
+   42.1
+  ],
+  "chords": [
+   4.0,
+   6.0,
+   6.7
+  ],
+  "one_chord": [
+   71.3,
+   40.7,
+   14.4
+  ],
+  "changes": [
+   0.72,
+   0.68,
+   0.78
+  ],
+  "same_as_safe": [
+   100.0,
+   17.7,
+   16.2
+  ],
+  "ours_minus_this": [
+   0.1,
+   1.0
+  ]
+ },
+ "alternatives of another song": {
+  "safe": 38.4,
+  "best_of_3": 39.6,
+  "any_per_beat": 56.0,
+  "alternative_wins": 16.3,
+  "order_safe": 47.3,
+  "order_best": 51.5,
+  "each": [
+   38.4,
+   16.1,
+   15.4
+  ],
+  "melody": [
+   65.2,
+   40.8,
+   41.2
+  ],
+  "chords": [
+   4.0,
+   5.8,
+   6.6
+  ],
+  "one_chord": [
+   71.3,
+   43.5,
+   20.1
+  ],
+  "changes": [
+   0.72,
+   0.68,
+   0.77
+  ],
+  "same_as_safe": [
+   100.0,
+   17.7,
+   18.4
+  ],
+  "ours_minus_this": [
+   0.5,
+   1.6
+  ]
+ }
+}

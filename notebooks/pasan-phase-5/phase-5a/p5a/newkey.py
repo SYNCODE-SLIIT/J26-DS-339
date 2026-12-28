@@ -60,6 +60,8 @@ def main(t, names, run="R06"):
         Q[n] = q
     if len(names) > 1:
         Q["+".join(names)] = {k: [sum(z) / len(names) for z in zip(*[Q[n][k] for n in names])] for k in Q[names[0]]}
+    if "BiLSTM_key" in names:  # singing-only probabilities for p5a.suggest, in the frame of the current melody-only key
+        (AUTO / f"{run}/voice_{t}.pkl").write_bytes(pickle.dumps(Q["+".join(names)]["soft 2"]))
     for n, q in Q.items():
         H = {k: hits(v, A if k == "true key" else B) for k, v in q.items()}
         out[n] = {k: round(acc(h), 2) for k, h in H.items()}
