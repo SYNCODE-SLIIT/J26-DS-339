@@ -1,0 +1,51 @@
+{
+  "experiment_id": "bpdr_sts_phase4_v2_1_confirmatory_test",
+  "version": "2.1.0",
+  "declared_utc": "2026-12-13T08:35:00Z",
+  "purpose": "Single pre-registered confirmatory evaluation of Adaptive Vocal Gateway + BPDR-STS v2.1 on 12 strictly sealed NUS-48E test utterances (3 unseen singers: JTAN, VKOW, ZHIY), Mode 2 controlled pitch-drift benchmark (10 Vocadito tracks), and zero-shot cross-domain evaluation (studio speech, HumTrans humming, Vocadito 40-track do-no-harm).",
+  "seed": 339,
+  "bootstrap_resamples": 2000,
+  "excerpt_max_s": 15.0,
+  "expected_test_n": 12,
+  "expected_test_singers": ["JTAN", "VKOW", "ZHIY"],
+  "frozen_checkpoints_source": "results/phase2c/phase2c_multiseed_results.json",
+  "arms": [
+    "raw_speech",
+    "heuristic",
+    "entangled",
+    "bpdr_bigru",
+    "bpdr_cnn_bigru",
+    "bpdr_world"
+  ],
+  "primary_metrics": [
+    "plateau_fraction_after",
+    "intra_syllable_f0_std_cents_after",
+    "scale_adherence_after",
+    "prosodic_contour_spearman",
+    "mfcc_cosine_similarity",
+    "melodic_interval_std_semitones_after",
+    "register_shift_semitones",
+    "whisper_wer",
+    "voiced_preservation_ratio",
+    "downstream_chord_tone_ratio",
+    "downstream_mean_note_duration_s"
+  ],
+  "paired_comparisons": [
+    ["bpdr_best", "raw_speech"],
+    ["bpdr_best", "heuristic"],
+    ["bpdr_best", "entangled"],
+    ["bpdr_cnn_bigru", "bpdr_bigru"]
+  ],
+  "mode2_drift_benchmark": {
+    "dataset": "vocadito_subset",
+    "n_tracks": 10,
+    "drift_cents_levels": [-180.0, -120.0, 120.0, 180.0],
+    "success_threshold_residual_cents": 25.0
+  },
+  "cross_domain_eval": {
+    "studio_speech": ["speech.wav", "speech_noise.wav"],
+    "humtrans_dir": "datasets/humtrans/subset",
+    "vocadito_do_no_harm_n": 40
+  },
+  "genre_demo_profiles": ["pop", "lofi", "gospel"]
+}

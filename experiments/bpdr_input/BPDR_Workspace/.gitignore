@@ -3,8 +3,11 @@
 /models_and_tools/
 /selected_model/
 
+# Local panel/viva deliverables, PDFs, notebooks, figures and curated reports (do not push to GitHub).
+/deliverables/
+
 # Archived experiment runs (about 6 GB of WAV/NPZ outputs, user recordings, paths too long for Windows).
-# The reports that describe them live in archive/documentation and deliverables/.
+# The reports that describe them live in archive/documentation and documentation/.
 /archive/experiments/
 /archive/**/*.whl
 /archive/**/*.npz

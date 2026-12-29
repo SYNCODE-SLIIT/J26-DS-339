@@ -79,11 +79,19 @@ def words_on_tune(words: np.ndarray, hum: np.ndarray) -> List[Dict[str, Any]]:
     for kind, more in (("clear", dict(finder="net", talk=1.)), ("song", {})): w, P = plan(words, hum, notes=N, **more); out.append(dict(kind=kind, sound=render(w, P[0], "old"), notes=P[0]["notes"]))
     return out
 
+def only_voice(spans: List[Any], x: np.ndarray, t: np.ndarray, v: np.ndarray) -> List[Any]:
+    """syllables that are really voice. A knock, a breath or room noise has almost no pitch, or is far softer than the rest; sung on a note it becomes loud noise"""
+    said, db = [], []
+    for s in spans: a, b = s.vowel_core_start_s, max(s.vowel_core_end_s, s.vowel_core_start_s + .02); k = (t >= a) & (t <= b); said.append(float(v[k].mean()) if k.any() else 0.); db.append(10 * np.log10(np.mean(x[int(a * SR): int(b * SR) + 1] ** 2) + 1e-10))
+    return [s for s, q, d in zip(spans, said, db) if q >= .25 and d > np.percentile(db, 75) - 20]
+
 def new_tunes(words: np.ndarray, by: str = "model", n: int = 3, seed: int = 0) -> List[Dict[str, Any]]:
     """n new tunes for words that were only read. by: "model" (ideas.py) or "rules" (song_maker). The rhythm is the spoken one, slowed 1.3 times"""
     from . import ideas as I, syllables as Y
     x = _quiet(words); t, f, v = _line(x); p = extract_disentangled_prosody(x, SR, t, f, v)
-    try: w = H.Words(x, SR, t, f, v, Y.find(x), p["speaker_median_hz"])
+    spans = only_voice(Y.find(x), x, t, v)
+    if len(spans) < 3: raise CanNot("We could not hear enough of your voice. Please record it again in a quiet place, closer to the microphone.")
+    try: w = H.Words(x, SR, t, f, v, spans, p["speaker_median_hz"])
     except H.HumError as e: raise CanNot(str(e))
     S = w.syl; a = np.array([s["v0"] for s in S]); slow = min(1.3, (LONGEST - .9) / (S[-1]["off"] - a[0])); on = .3 + (a - a[0]) * slow; end = np.array([on[i + 1] if i + 1 < len(S) and S[i]["phrase"] == S[i + 1]["phrase"] else on[i] + (S[i]["off"] - a[i]) * slow + .12 for i in range(len(S))]); end = np.minimum(end, np.r_[on[1:], 99.]); dur = np.maximum(.06, end - on); out = []
     if by == "model": T = I.three(on, dur, [None] * len(S), seed=seed, n=n)

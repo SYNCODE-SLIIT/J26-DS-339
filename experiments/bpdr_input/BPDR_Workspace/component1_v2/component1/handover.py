@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Tuple
 import numpy as np
 import soundfile as sf
 
-VERSION = "component1-2.3.0"
+VERSION = "component1-2.4.0"
 SR = 22050                              # the rate the shared pipeline expects
 SHORTEST, LONGEST = 2.0, 20.0           # seconds
 SILENT = .003                           # highest sample below this = nothing was recorded
@@ -23,6 +23,8 @@ TALKING = .95                           # send back only when talking is nearly 
 BEFORE, AFTER = .09, .07                # seconds that may be softened before / after a note change
 DB_B, DB_A = 18., 12.                   # most softening before / after, in dB
 ROUNDS, NEAR = 2, .25                   # rounds of asking the reader; how far away a note still counts as the same one
+NOISE_EAR = False                       # a second pitch tool for noisy rooms: tested 28 December, did not pass, stays off. Kept only so that the test can be repeated
+PAUSES = True                           # silent pauses in the handed-on file (2.4); False = exactly 2.3
 Reader = Callable[[np.ndarray], np.ndarray]
 _LOCK = threading.Lock(); _FINDERS: List[Tuple[Any, float]] = []
 
@@ -84,24 +86,34 @@ def _finders() -> List[Tuple[Any, float]]:
             for i in "123": m = HumReader(); m.load_state_dict({k[2:]: torch.from_numpy(z[k]) for k in z.files if k[0] == i and k != f"{i}/cut"}); _FINDERS.append((m.eval(), float(z[f"{i}/cut"])))
     return _FINDERS
 
-def listen(x: np.ndarray) -> Dict[str, Any]:
-    """notes (start, length, pitch; for humming the pitch that was probably meant), the sung pitches, the kind of voice, and the pitch line for the chart"""
+def listen(x: np.ndarray, notes: str = "") -> Dict[str, Any]:
+    """notes: "" as tested (the meant notes for humming, the sung ones for everything else), "sung" or "meant" when the person asked for the other version.
+    notes (start, length, pitch; for humming the pitch that was probably meant), the sung pitches, the kind of voice, and the pitch line for the chart"""
     import torch
     from .engine import hum_reader as H, voice_kind
     from .engine.decomposition import extract_f0_independent
     from .engine.note_repair import frame_energy_db
     from .engine.preprocess import preprocess_universal_vocal
-    z, _ = preprocess_universal_vocal(x.astype(np.float32), SR, enable_hdemucs=False); t, f, v, tool = extract_f0_independent(z, SR); db = frame_energy_db(z, SR, t); chance = voice_kind.tell(z, SR, t, f, v)["chance"]
+    z, _ = preprocess_universal_vocal(x.astype(np.float32), SR, enable_hdemucs=False); t, f, v, tool = extract_f0_independent(z, SR); noisy, trouble = 0., ""
+    if NOISE_EAR:
+        try:
+            from .engine import noise_ear as E
+            S = E.swift(x, SR); noisy = E.disagree(t, f, v, S)
+            if noisy >= E.NOISY: z, t, f, v = E.listen_again(x, SR, S, lambda y, sr: preprocess_universal_vocal(y, sr, enable_hdemucs=False)[0], extract_f0_independent)
+        except Exception as e: noisy, trouble = 0., f"The noisy-room check did not work ({type(e).__name__})."
+    db = frame_energy_db(z, SR, t); chance = voice_kind.tell(z, SR, t, f, v)["chance"]
     if tool != "parselmouth": raise RuntimeError("praat-parselmouth is not installed")     # the finders were trained on its pitch line
     with torch.no_grad(): X = torch.from_numpy(H.features(z, SR, t, f, v))[None]; F = _finders(); P = np.mean([torch.sigmoid(m(X))[0].numpy() for m, _ in F], 0)
     N = H.with_pitch(H.to_notes(P[:, 0], P[:, 1], float(np.mean([c for _, c in F]))), t, f, v, db); step = max(1, len(t) // 480); hz = np.where(np.asarray(v, bool), np.nan_to_num(f), 0.)
-    T = np.array([[n["on"], n["off"] - n["on"], n["cents"] / 100 + 69] for n in N], float).reshape(-1, 3); sung = T[:, 2].copy(); kind = max(chance, key=chance.get) if chance else ""; warning = ""
-    if kind == "humming" and len(T) >= 3:
+    T = np.array([[n["on"], n["off"] - n["on"], n["cents"] / 100 + 69] for n in N], float).reshape(-1, 3); sung = T[:, 2].copy(); kind = max(chance, key=chance.get) if chance else ""; warning = trouble
+    other = 0; certain = None; use = notes or ("meant" if kind == "humming" else "sung")
+    if len(T) >= 3:
         try:
             from .engine.note_chooser import choose
-            T, _ = choose(T, np.asarray(t), np.asarray(f), np.asarray(v), np.asarray(db))
-        except Exception as e: warning = f"The meant notes could not be chosen, so the sung ones were used ({type(e).__name__})."
-    return dict(notes=T, sung=sung, kind=kind, warning=warning, talking=float(chance.get("speech", 0.)), voiced=float(np.mean(hz > 0)), times=t[::step].round(3).tolist(), f0=[round(float(h), 1) if h > 0 else None for h in hz[::step]])
+            M, _, certain = choose(T, np.asarray(t), np.asarray(f), np.asarray(v), np.asarray(db)); other = int((np.round(M[:, 2]) != np.round(sung)).sum()); T = M if use == "meant" else T
+        except Exception as e:
+            if use == "meant": warning = f"The meant notes could not be chosen, so the sung ones were used ({type(e).__name__})."
+    return dict(notes=T, sung=sung, kind=kind, used=use, other=other, certain=certain, warning=warning, noisy=round(noisy, 3), talking=float(chance.get("speech", 0.)), voiced=float(np.mean(hz > 0)), times=t[::step].round(3).tolist(), f0=[round(float(h), 1) if h > 0 else None for h in hz[::step]])
 
 
 # ---- the component ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -120,10 +132,28 @@ def as_is(source: Any, folder: Any) -> str:
     x, sr = _load(Path(source)); x = _to_rate(x, sr); target = Path(folder) / "accepted.wav"; target.parent.mkdir(parents=True, exist_ok=True)
     sf.write(target, x * min(1., .98 / max(float(np.abs(x).max()), 1e-9)), SR, subtype="PCM_16"); return str(target)
 
-def prepare(source: Any, folder: Any, reader: Reader = next_reader) -> Dict[str, Any]:
-    """Writes folder/accepted.wav and folder/component1_report.json and returns the report.
+def once(reader: Reader) -> Reader:
+    """the same sound is read only once: same answers, less waiting"""
+    known: Dict[bytes, np.ndarray] = {}
+    def read(x: np.ndarray) -> np.ndarray:
+        k = hashlib.sha256(np.ascontiguousarray(x).tobytes()).digest()
+        if k not in known: known[k] = reader(x)
+        return known[k].copy()
+    return read
+
+def enough(x: np.ndarray, T: np.ndarray, reader: Reader) -> bool:
+    """Our own finder heard fewer than three notes. Somebody may still have sung well: at least a second of voice, and the next part reads three notes or more once the pauses are silent"""
+    if not PAUSES: return False
+    try:
+        from .pauses import quiet, sings
+        t, v = sings(x, SR); return bool(v.sum() * np.median(np.diff(t)) >= 1. and len(reader(quiet(x, SR, T))) >= 3)
+    except Exception: return False
+
+def prepare(source: Any, folder: Any, reader: Reader = next_reader, notes: str = "", sure: bool = False) -> Dict[str, Any]:
+    """notes: see `listen`. sure: the person says it is a tune, so it is not sent back for sounding like talking.
+    Writes folder/accepted.wav and folder/component1_report.json and returns the report.
     handoff_status: ACCEPT_PREPARED, ACCEPT_UNCHANGED, RERECORD_REQUIRED or TECHNICAL_FAILURE. `accepted_audio` is None for the last two."""
-    source, folder = Path(source), Path(folder); folder.mkdir(parents=True, exist_ok=True); target = folder / "accepted.wav"
+    reader = once(reader); source, folder = Path(source), Path(folder); folder.mkdir(parents=True, exist_ok=True); target = folder / "accepted.wav"
     for old in ("listen.wav", "clean.wav"):
         if (folder / old).resolve() != source.resolve(): (folder / old).unlink(missing_ok=True)
     if target.exists() and target.resolve() != source.resolve(): target.unlink()          # an old result must never be taken for this one
@@ -139,21 +169,29 @@ def prepare(source: Any, folder: Any, reader: Reader = next_reader) -> Dict[str,
     if top < .05: out["warnings"].append("The recording is very quiet. Come closer to the microphone next time.")
     x = x * min(1., .98 / top); problem = ""
     with _LOCK:                                                                           # one recording at a time: the models are shared
-        try: heard = listen(x)
+        try: heard = listen(x, notes) if notes else listen(x)
         except Exception as e: heard = None; problem = f"The inside check failed, so nothing was changed ({type(e).__name__}: {e})."
         if heard:
-            out["chart"] = dict(times=heard["times"], f0_hz=heard["f0"], voiced_fraction=round(heard["voiced"], 3)); T = heard["notes"]; sung = heard.get("sung", T[:, 2]); out["voice_kind"] = heard.get("kind", "")
+            out["chart"] = dict(times=heard["times"], f0_hz=heard["f0"], voiced_fraction=round(heard["voiced"], 3)); T = heard["notes"]; sung = heard.get("sung", T[:, 2]); out["voice_kind"] = heard.get("kind", ""); out["notes_used"], out["other_version"], out["noisy_room"] = heard.get("used", ""), heard.get("other", 0), heard.get("noisy", 0.); out["tune_certainty"] = heard.get("certain")
             if heard.get("warning"): out["warnings"].append(heard["warning"])
-            if heard["talking"] >= TALKING: return done("RERECORD_REQUIRED", "This sounds like talking. Please sing or hum the tune.")
-            if len(T) < 3: return done("RERECORD_REQUIRED", "We heard too few notes. Please sing or hum a little longer.")
+            if heard["talking"] >= TALKING and not sure: return done("RERECORD_REQUIRED", "This sounds like talking. Please sing or hum the tune.")
+            if len(T) < 3 and not enough(x, T, reader): return done("RERECORD_REQUIRED", "We heard too few notes. Please sing or hum a little longer.")
         else: T = np.zeros((0, 3)); sung = T[:, 2]
         y, k, first, now, held = x, np.zeros(len(T)), None, None, np.zeros(len(T), bool)
         from .clean import clean
         if heard:
             try:
                 from .repair import repair
-                y, k, first, now = shape(x, T, reader)
-                try: y, k, held, now, *_ = repair(x, T, reader, y, k, now)
+                z = x
+                if PAUSES:
+                    try:
+                        from .pauses import quiet
+                        z = quiet(x, SR, T); a, b = reader(x), reader(z); good = lambda r: int((np.abs(errors(r, T)) <= .05).sum()); out["pauses"] = dict(silent=round(float(((z == 0) & (x != 0)).mean()), 3), notes_before=len(a), notes_after=len(b), kept=good(b) >= good(a))
+                        if not out["pauses"]["kept"]: z = x
+                    except Exception as e: z = x; out["warnings"].append(f"The pauses were not made silent ({type(e).__name__}).")
+                y = z
+                if len(T): y, k, first, now = shape(z, T, reader)
+                try: y, k, held, now, *_ = repair(z, T, reader, y, k, now) if len(T) else (y, k, held, now)
                 except Exception as e: problem = f"Notes could not be steadied, so only the loudness was changed ({type(e).__name__}: {e})."
             except Exception as e: problem = f"The next part could not be asked, so nothing was changed ({type(e).__name__}: {e})"
         soft, how = clean(x, T); nice = soft                                              # the copy for people; the handed-on sound never sees it
@@ -170,4 +208,5 @@ def prepare(source: Any, folder: Any, reader: Reader = next_reader) -> Dict[str,
                changes=[dict(at=round(float(s), 3), side="before" if v < 0 else "after", softer_db=round((DB_B if v < 0 else DB_A) * abs(float(v)), 1)) for s, v in zip(T[:, 0], k) if v],
                steadied=[dict(at=round(float(s), 3), seconds=round(float(d), 3), moved_semitones=round(float(np.round(q) - o), 2)) for (s, d, q), o, h in zip(T, sung, held) if h],
                private=dict(inside_notes=T.round(4).tolist(), sung_pitch=np.round(sung, 4).tolist(), notes_chosen=int((np.round(T[:, 2]) != np.round(sung)).sum()), read_before=None if first is None else first.tolist(), read_after=None if now is None else now.tolist()))
-    return done("ACCEPT_PREPARED" if n else "ACCEPT_UNCHANGED", f"Ready. {n} notes were made clearer for the next step." if n else "Ready. The recording is used as it is.", problem)
+    still = bool(out.get("pauses", {}).get("kept") and out["pauses"]["silent"] > 0)
+    return done("ACCEPT_PREPARED" if n or still else "ACCEPT_UNCHANGED", f"Ready. {n} notes were made clearer for the next step." if n else "Ready. The pauses were made silent for the next step." if still else "Ready. The recording is used as it is.", problem)

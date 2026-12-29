@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Listening test</title>
+<style>
+:root{color-scheme:light dark;--page:#f6f5f2;--ink:#1d1c1a;--soft:#66635d;--line:#d9d6cf;--card:#fff;--yes:#1f6b45;--yes-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#171614;--ink:#f1efea;--soft:#a9a59c;--line:#3b3934;--card:#211f1c;--yes:#2b8558}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:520px}h1{font-size:1.6rem;line-height:1.25;margin:0 0 10px;text-wrap:balance}p{margin:0 0 18px;color:var(--soft)}
+button{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:56px;padding:0 18px;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #3b82d6;outline-offset:3px}.main{background:var(--yes);border-color:var(--yes);color:var(--yes-ink);width:100%}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 24px}.heard{border-color:var(--yes)}
+fieldset{border:0;padding:0;margin:0 0 24px}legend{padding:0;margin-bottom:8px;font-weight:600}label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}input{width:20px;height:20px;accent-color:var(--yes)}
+progress{width:100%;height:8px;accent-color:var(--yes);display:block;margin:0 0 6px}audio{width:100%;margin:0 0 20px}.count{font-size:1rem;font-variant-numeric:tabular-nums}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.scale button{padding:0;font-size:1.25rem;min-height:64px}.ends{display:flex;justify-content:space-between;font-size:1rem;margin-top:8px}
+table{width:100%;border-collapse:collapse;margin:0 0 20px}td,th{text-align:left;padding:10px 0;border-bottom:1px solid var(--line);font-weight:400}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}th{color:var(--soft);font-size:1rem}
+</style>
+</head>
+<body>
+<main>
+  <section id="intro"><h1>Do the voice and the music fit together?</h1><p>You will hear 40 short clips of people singing with music. Judge only whether the two fit, not how well the person sings. It takes about 12 minutes. Headphones help.</p>
+    <p>First, hear both examples:</p><div class="pair"><button id="fits">These fit</button><button id="clashes">These do not fit</button></div>
+    <fieldset><legend>Have you had music lessons?</legend><label><input type="radio" name="l" value="none">No</label><label><input type="radio" name="l" value="under_1">Less than 1 year</label><label><input type="radio" name="l" value="1_to_5">1 to 5 years</label><label><input type="radio" name="l" value="over_5">More than 5 years</label></fieldset>
+    <button class="main" id="go" disabled>Start</button><p id="need" class="count" style="margin-top:10px">Hear both examples and choose one answer to start.</p></section>
+  <section id="trial" hidden><progress id="bar" max="40" value="0" aria-label="Progress"></progress><p class="count" id="count"></p><h1>Do the voice and the music fit together?</h1><audio id="a" controls controlslist="nodownload"></audio>
+    <div class="scale" id="scale"></div><div class="ends"><span>Not at all</span><span>Completely</span></div><p class="count" id="tip" style="margin-top:14px">Listen for a few seconds, then choose.</p></section>
+  <section id="end" hidden><h1>Thank you, that was the last one</h1><p>This is how well each kind of music fitted for you, from 1 to 5.</p><table><thead><tr><th>Music in</th><th>Your score</th></tr></thead><tbody id="t"></tbody></table><p id="same"></p><button id="del">Delete my answers</button></section>
+  <p id="err" role="alert" hidden style="margin-top:16px"></p>
+</main>
+<script>
+const $ = i => document.getElementById(i), ex = new Audio(), heard = new Set(), NEED = 5; let id, total, i = 0, plays = 0, t0 = 0, busy = false;
+const say = m => { $('err').textContent = m; $('err').hidden = !m; };
+async function ask(u, b, method = 'POST') { const r = await fetch(u, {method, headers:{'Content-Type':'application/json'}, body: b && JSON.stringify(b)}), j = await r.json(); if (!r.ok) throw Error(j.error || 'Something went wrong.'); return j; }
+const ready = () => { if ($('go')) $('go').disabled = !(heard.size === 2 && document.querySelector('input:checked')); if ($('go')) $('need').hidden = !$('go').disabled; };
+for (const n of ['fits','clashes']) $(n).onclick = () => { ex.src = `/fit/example/${n}.wav`; ex.play().catch(() => {}); heard.add(n); $(n).classList.add('heard'); ready(); };
+document.querySelectorAll('input').forEach(x => x.onchange = ready);
+for (let k = 1; k <= 5; k++) { const b = document.createElement('button'); b.textContent = k; b.disabled = true; b.onclick = () => rate(k); $('scale').append(b); }
+const open = on => [...$('scale').children].forEach(b => b.disabled = !on);
+function next() { open(false); plays = 0; t0 = performance.now(); $('bar').max = total; $('bar').value = i; $('count').textContent = `Clip ${i + 1} of ${total}`; $('a').src = `/fit/${id}/${i}.wav`; $('a').play().catch(() => {}); }
+$('a').onplay = () => { if ($('a').currentTime < .3) plays++; }; $('a').ontimeupdate = () => { if ($('a').currentTime >= NEED && !busy) open(true); };
+$('go').onclick = async () => { ex.pause(); try { const j = await ask('/fit/start', {lessons: document.querySelector('input:checked').value}); id = j.id; total = j.total; history.replaceState(null, '', '?go=' + id); $('intro').hidden = true; $('trial').hidden = false; next(); } catch (e) { say(e.message); } };
+async function rate(k) { if (busy) return; busy = true; open(false); $('a').pause(); say(''); try { const j = await ask(`/fit/${id}/rate`, {i, rating: k, plays, seconds: (performance.now() - t0) / 1000}); i = j.next; busy = false; j.done ? finish(j.result) : next(); } catch (e) { busy = false; open(true); say(e.message); } }
+addEventListener('keydown', e => { if (!$('trial').hidden && e.key >= '1' && e.key <= '5') { const b = $('scale').children[e.key - 1]; if (!b.disabled) b.click(); } });
+function finish(r) { history.replaceState(null, '', '/fit-test'); $('trial').hidden = true; $('end').hidden = false; for (const [k, n] of [['right','The right key'],['near','A near key (small mistake)'],['whole','A key one whole step away'],['half','A key one half step away'],['far','The farthest key']]) { const tr = $('t').insertRow(); tr.insertCell().textContent = n; tr.insertCell().textContent = r.means[k].toFixed(1); } $('same').textContent = `Four clips came twice. Your two answers differed by ${r.repeat_difference.toFixed(1)} on average.`; }
+const back = new URLSearchParams(location.search).get('go');
+if (back) fetch(`/fit/${encodeURIComponent(back)}/state`).then(async r => { const j = await r.json(); if (!r.ok) throw Error(j.error); if (j.next >= j.total) return; const box = document.createElement('div'); box.innerHTML = '<h1>Welcome back</h1><p></p><div class="pair"></div><button class="main" id="on">Continue</button>'; box.querySelector('p').textContent = `You have done ${j.next} of ${j.total} clips. You can hear the two examples again first.`; box.querySelector('.pair').append($('fits'), $('clashes')); $('intro').replaceChildren(box); $('on').onclick = () => { ex.pause(); id = back; total = j.total; i = j.next; $('intro').hidden = true; $('trial').hidden = false; next(); }; }).catch(e => say(e.message));
+$('del').onclick = async () => { try { await ask(`/fit/${id}`, null, 'DELETE'); $('del').disabled = true; $('del').textContent = 'Deleted'; } catch (e) { say(e.message); } };
+</script>
+</body>
+</html>

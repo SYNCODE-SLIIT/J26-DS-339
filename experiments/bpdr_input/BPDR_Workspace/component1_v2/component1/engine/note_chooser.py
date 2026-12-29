@@ -45,9 +45,9 @@ def models() -> List[Chooser]:
             for i in "012": m = Chooser(); m.load_state_dict({k[2:]: torch.from_numpy(z[k]) for k in z.files if k[0] == i}); _MODELS.append(m.eval())
     return _MODELS
 
-def choose(T: np.ndarray, t: np.ndarray, f: np.ndarray, v: np.ndarray, e: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """the same notes, with the pitch of the changed ones on the semitone that was probably meant; and which ones changed"""
+def choose(T: np.ndarray, t: np.ndarray, f: np.ndarray, v: np.ndarray, e: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+    """the same notes, with the pitch of the changed ones on the semitone that was probably meant; which ones changed; and how certain it is on average (0 to 1). Talking gives about .56, real tunes .77 to .88"""
     X, p = torch.from_numpy(facts(T, t, f, v, e))[None], torch.from_numpy(T[:, 2].astype(np.float32))[None]
     with torch.no_grad(): P = np.mean([m(X, p)[0].softmax(-1).numpy() for m in models()], 0)
     if not np.isfinite(P).all(): raise ValueError("no usable answer")
-    c = P.argmax(1) - CLASSES // 2; k = c != 0; out = T.copy(); out[k, 2] = np.round(T[k, 2]) + c[k]; return out, k
+    c = P.argmax(1) - CLASSES // 2; k = c != 0; out = T.copy(); out[k, 2] = np.round(T[k, 2]) + c[k]; return out, k, float(P.max(1).mean())

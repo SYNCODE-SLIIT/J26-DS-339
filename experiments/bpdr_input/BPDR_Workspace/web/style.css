@@ -274,3 +274,15 @@ kbd { font: 13px var(--mono); border: 1px solid var(--line); border-bottom-width
 .rb-badge { fill: var(--amber); }
 .rb-badge-text { fill: #1d1400; font: 700 12px var(--mono); }
 .rb-playhead { stroke: var(--ink); stroke-width: 2; opacity: 0.85; }
+
+/* before you sing, tapping, chords */
+.setup { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 16px 0; min-width: 0; }
+.setup legend { font-weight: 700; padding: 0 6px; }
+.setup-grid { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin: 6px 0 10px; }
+.setup-grid label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; flex: 1 1 120px; }
+.setup-grid select { min-height: 44px; width: 100%; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: inherit; }
+.setup-grid select:focus-visible { outline: 3px solid var(--focus); }
+.setup:disabled { opacity: .55; }
+.btn.tap { min-width: 150px; min-height: 64px; touch-action: manipulation; }
+.chord-line { font-weight: 600; line-height: 1.9; overflow-wrap: anywhere; }
+.h-sub.spaced { margin-top: 26px; }

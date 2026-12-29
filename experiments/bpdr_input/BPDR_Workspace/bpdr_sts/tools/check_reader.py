@@ -1,0 +1,8 @@
+"""All left-out singers together: the note finder against today's rules. 95% intervals resample songs. python tools/check_reader.py [TAG]"""
+import json, sys
+import numpy as np
+import reader_data as RD, reader_labels as L
+tag = sys.argv[1] if len(sys.argv) > 1 else "loso"; P = sorted((RD.R / f"results/reader/{tag}").glob("score_*.npz")); Z = [np.load(p) for p in P]; k = np.concatenate([z["k"] for z in Z]); a = np.concatenate([z["rules"] for z in Z]) * 100; b = np.concatenate([z["model"] for z in Z]) * 100; song = np.array([x.split("_")[1] for x in k]); new = np.isin(song, list(RD.songs("dev"))); rng = np.random.default_rng(0); out = {}; good = np.array([L.steady(x) for x in k])
+for n, m in (("songs also in training (other singers)", ~new), ("songs never heard", new), ("songs also in training, labels that follow the score", ~new & good), ("songs never heard, labels that follow the score", new & good)):
+    u = np.unique(song[m]); S = np.array([(b - a)[m & (song == q)].sum(0) for q in u]); C = np.array([(m & (song == q)).sum() for q in u]); i = rng.integers(0, len(u), (4000, len(u))); g = np.percentile(S[i].sum(1) / C[i].sum(1)[:, None], [50, 2.5, 97.5], axis=0).round(1); out[n] = dict(recordings=int(m.sum()), songs=len(u), rules=a[m].mean(0).round(1).tolist(), model=b[m].mean(0).round(1).tolist(), gain_note=g[:, 0].tolist(), gain_start=g[:, 1].tolist(), singers_better=int(sum(b[m & (np.char.startswith(k, w))][:, 0].mean() > a[m & (np.char.startswith(k, w))][:, 0].mean() for w in RD.WHO if (m & np.char.startswith(k, w)).any())))
+(RD.R / f"results/reader/{tag}/summary.json").write_text(json.dumps(out, indent=1)); [print(n, v) for n, v in out.items()]

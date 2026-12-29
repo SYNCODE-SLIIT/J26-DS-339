@@ -18,7 +18,9 @@ def _root_pc(label):
 
 
 def label_to_midi(label, octave_base=48):
-    """Voice a chord label as a close-position triad (+ minor 7th when the label has a 7)."""
+    """Voice a chord label as a close-position triad (+ minor 7th when the label has a 7). "N" (no chord) is silent."""
+    if not re.match(r"[A-G]", label):
+        return []
     rest = label.split(":", 1)[1] if ":" in label else label[1:].lstrip("b#")
     root = octave_base + _root_pc(label)
     low = rest.lower()

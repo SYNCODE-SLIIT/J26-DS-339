@@ -15,6 +15,7 @@ class PCMRecorderProcessor extends AudioWorkletProcessor {
       const rms = Math.sqrt(sumSq / ch.length);
       this.port.postMessage({
         samples: new Float32Array(ch),
+        time: currentTime,        // audio-clock time of the first sample in this block
         peak,
         rms,
       });

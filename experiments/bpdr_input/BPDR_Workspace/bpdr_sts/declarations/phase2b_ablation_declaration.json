@@ -1,0 +1,26 @@
+{
+  "experiment_id": "bpdr_sts_phase2b_ablation_study",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-12T13:00:00Z",
+  "purpose": "6-arm parameter-matched ablation study with prosodic contour-consistency and diatonic scale losses on NUS-48E validation singers (test split strictly sealed).",
+  "seed": 339,
+  "training": {
+    "epochs": 60,
+    "learning_rate": 0.002,
+    "pitch_loss_weight": 0.15,
+    "contour_weight": 0.25,
+    "scale_weight": 0.10,
+    "ortho_weight": 0.05
+  },
+  "arms": [
+    "heuristic",
+    "entangled",
+    "bpdr_sts_no_ortho",
+    "bpdr_sts_duration_only",
+    "bpdr_sts_pitch_only",
+    "bpdr_sts_full"
+  ],
+  "waveform_excerpt_max_s": 15.0,
+  "splits_used": ["train", "val"],
+  "splits_sealed": ["test"]
+}

@@ -19,7 +19,7 @@
 
 | Command | Application | Port |
 | :--- | :--- | :---: |
-| `.\Run-Component1.ps1` | **Active Intent Confirmation + BPDR Web Service** (Starlette/FastAPI + HTML/JS 8-screen flow & `/research` view) | `8505` |
+| `.\Run-Component1.ps1` | **Active Intent Confirmation + BPDR Web Service** (Starlette + HTML/JS: home chord and count-in, check, confirm, chords; `/research` view) | `8505` |
 | `.\Run-Component1-Panel.ps1` | **Component 1 Assessment Panel App** (Streamlit standalone evaluation & FastTNet inspector) | `8515` |
 | `.\Run-Studio.ps1` | **Vocal Rescue Studio** (Streamlit development & listening interface) | `8504` |
 

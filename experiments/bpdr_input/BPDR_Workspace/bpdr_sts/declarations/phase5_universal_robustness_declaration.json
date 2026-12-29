@@ -1,0 +1,63 @@
+{
+  "experiment_id": "bpdr_sts_phase5_v3_universal_robustness",
+  "version": "3.0.0",
+  "declared_utc": "2026-12-13T11:00:00Z",
+  "purpose": "Pre-registered Phase 5 v3 evaluation of natural comfort-zone singing synthesis (v3 vs v2.1 on sealed NUS-48E n=12), any-background universal pre-conditioning stress test (4 real noisy clips + 2 synthetic vocal+music bleed mixtures at 0 dB and +5 dB SNR), and any-voice tessitura adaptation across NUS-48E & Vocadito.",
+  "seed": 339,
+  "bootstrap_resamples": 2000,
+  "excerpt_max_s": 15.0,
+  "expected_test_n": 12,
+  "expected_test_singers": ["JTAN", "VKOW", "ZHIY"],
+  "checkpoint": "results/phase2c/bpdr_best_v2_1.pt",
+  "v2_1_baseline_results": "results/phase4_v2_1/phase4_v2_1_results.json",
+  "benchmark_1_naturalness": {
+    "target_wer_below_v2_1": 0.1339,
+    "metrics": [
+      "plateau_fraction_after",
+      "intra_syllable_f0_std_cents_after",
+      "scale_adherence_after",
+      "prosodic_contour_spearman",
+      "mfcc_cosine_similarity",
+      "melodic_interval_std_semitones_after",
+      "register_shift_semitones",
+      "duration_ratio_actual",
+      "voiced_preservation_ratio",
+      "whisper_wer",
+      "harmonizability_score_after",
+      "downstream_chord_tone_ratio",
+      "downstream_mean_note_duration_s",
+      "latency_s"
+    ],
+    "paired_wilcoxon_comparison": "v3_natural_vs_v2_1"
+  },
+  "benchmark_2_any_background": {
+    "real_noisy_clips": [
+      "results/studio/examples/hum_rain_0db.wav",
+      "results/studio/examples/hum_vacuum_0db.wav",
+      "results/studio/examples/hum_ticks_10db.wav",
+      "results/studio/examples/speech_noise.wav"
+    ],
+    "synthetic_music_bleed_mixtures": [
+      {
+        "name": "vocadito_1_music_bleed_0db",
+        "vocal_source": "datasets/vocadito/Audio/vocadito_1.wav",
+        "snr_db": 0.0,
+        "save_as": "music_bleed_isolated.wav"
+      },
+      {
+        "name": "speech_music_bleed_plus5db",
+        "vocal_source": "results/studio/examples/speech.wav",
+        "snr_db": 5.0,
+        "save_as": "speech_bleed_isolated.wav"
+      }
+    ]
+  },
+  "benchmark_3_tessitura": {
+    "corpora": ["nus48e_sealed_test", "vocadito_40"],
+    "buckets": {
+      "low": {"max_hz": 135.0, "lift_scale": 1.0, "max_up_st": 6.0},
+      "mid": {"min_hz": 135.0, "max_hz": 220.0, "lift_scale": 0.85, "max_up_st": 5.5},
+      "high": {"min_hz": 220.0, "lift_scale": 0.60, "max_up_st": 4.5}
+    }
+  }
+}

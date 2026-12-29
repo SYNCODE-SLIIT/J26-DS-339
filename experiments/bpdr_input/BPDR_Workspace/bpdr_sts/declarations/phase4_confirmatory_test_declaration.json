@@ -1,0 +1,25 @@
+{
+  "experiment_id": "bpdr_sts_phase4_confirmatory_test",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-12T13:50:00Z",
+  "purpose": "Single pre-registered confirmatory evaluation on the 12 strictly sealed NUS-48E test utterances (3 unseen singers: JTAN, VKOW, ZHIY) using frozen Phase 2b checkpoints.",
+  "seed": 339,
+  "bootstrap_resamples": 1000,
+  "excerpt_max_s": 15.0,
+  "expected_test_n": 12,
+  "expected_test_singers": ["JTAN", "VKOW", "ZHIY"],
+  "frozen_checkpoints": {
+    "entangled": "results/phase2b/entangled_v2.pt",
+    "bpdr_sts": "results/phase2b/bpdr_no_ortho.pt"
+  },
+  "arms": ["raw_speech", "heuristic", "entangled", "bpdr_sts"],
+  "primary_metrics": [
+    "plateau_fraction_after",
+    "intra_syllable_f0_std_cents_after",
+    "scale_adherence_after",
+    "prosodic_contour_spearman",
+    "voiced_preservation_ratio",
+    "downstream_chord_tone_ratio",
+    "downstream_mean_note_duration_s"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "experiment_id": "bpdr_sts_phase2_matched_dev_comparison",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-12T07:50:00Z",
+  "purpose": "Parameter-matched comparison of Heuristic vs EntangledSTSModel vs BPDRSTSModel on singer-disjoint validation data (test split strictly untouched).",
+  "seed": 339,
+  "training": {
+    "epochs": 60,
+    "learning_rate": 0.002,
+    "ortho_weight": 0.05,
+    "max_param_diff_ratio": 0.15
+  },
+  "splits_used": ["train", "val"],
+  "splits_sealed": ["test", "cross_dataset_test"],
+  "validation_metrics": [
+    "duration_ratio_mae",
+    "pitch_rel_mae_semitones",
+    "contour_spearman",
+    "plateau_fraction_after",
+    "scale_adherence_after"
+  ]
+}

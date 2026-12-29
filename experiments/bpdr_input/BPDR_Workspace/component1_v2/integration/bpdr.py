@@ -11,17 +11,23 @@ if str(HOME) not in sys.path:
 
 
 def predict(source, folder):
+    try:
+        import pyworld  # noqa: F401
+    except ImportError as e:                                                        # without it 2.x would only warn and hold no note steady
+        raise RuntimeError('Component 1 needs the Python package pyworld. Install it in the Python that runs this demo.') from e
     from component1 import prepare
-    from component1.handover import as_is
     out = Path(folder) / 'component1'
     report = prepare(source, out)
-    if report['handoff_status'] == 'TECHNICAL_FAILURE':
-        raise ValueError(report['message'])
+    if report['handoff_status'] == 'RERECORD_REQUIRED':
+        report = prepare(source, out, sure=True)                                  # a saved recording taken for talking: repair it all the same
+    # The plain recording is never handed on (owner's rule, 28 December): the demo stops here and shows the reason.
     if not report['accepted_audio']:
-        # The demo plays saved recordings, so nobody can record again: hand the original on and say why.
-        report.update(accepted_audio=as_is(source, out), handoff_status='ACCEPT_UNCHANGED', listening_audio=str(source), reason='Not prepared. ' + report['message'], message='The original recording is handed on as it is.')
+        raise ValueError(report['message'])
+    if report['handoff_status'] == 'ACCEPT_UNCHANGED' and report['reason']:
+        Path(report['accepted_audio']).unlink(missing_ok=True)
+        raise ValueError('The notes could not be checked, so nothing was handed on. ' + report['reason'])
     return {**{k: report.get(k) for k in ('accepted_audio', 'handoff_status', 'message', 'reason', 'warnings', 'changes', 'part_changed', 'accepted_sha256', 'listening_audio', 'steadied', 'pitch_changed')},
             # The shared page's charts and numbers describe the old ExtraTrees model, so they stay empty here.
             'chart': {'model_ran': False, 'voiced_fraction': report['chart'].get('voiced_fraction', 0), 'scope': {'eligible_frames': 0}, 'times': [], 'f0_hz': [], 'raw_correction_cents': []},
-            'outcome': report['handoff_status'], 'model': report['version'], 'preview': None, 'provenance': 'live_model_inference',
-            'forwarded_audio': 'Some notes held steady or softened at their start, only where the next step misheard them; length unchanged.' if report['changes'] or report.get('steadied') else 'Recording handed on as it is.'}
+            'outcome': report['handoff_status'], 'model': report['version'], 'preview': report.get('listening_audio'), 'provenance': 'live_model_inference',
+            'forwarded_audio': 'Some notes held steady or softened at their start, only where the next step misheard them; length unchanged.' if report['changes'] or report.get('steadied') else 'Checked: no note needed a repair.'}

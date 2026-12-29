@@ -1,0 +1,54 @@
+{
+ "experiment_id": "component1_song_test",
+ "declared": "2026-12-26 18:56",
+ "before": "no label of these song clips opened, no reading of them made",
+ "data": "VocalSet song clips (row, caro, dona; straight and vibrato), 20 trained singers, CC BY 4.0; note times of Annotated-VocalSet, CC BY 4.0; first 20 s",
+ "component": "tools/hand_over.py as it is, his analyze_vocal unchanged",
+ "main": "labels extended_4 (start in the middle of the slide); F1 of start within 50 ms and same semitone, mean by singer",
+ "PASS": "gain at least 5 points AND its 95% range (singers resampled 4000 times, seed 0) above 0 AND at least 3 notes helped for each harmed AND better than the same changes at wrong places with the range above 0",
+ "also": [
+  "12/8 dB version (kept ready in case people dislike the sound of 18/12)",
+  "one fixed change without the loop",
+  "starts only",
+  "the three other label versions",
+  "his reader with half the window on the untouched recording, for honesty: a changed reader may be better than our repair"
+ ],
+ "rules": [
+  "a refused recording is handed on unchanged in the score and counted",
+  "clips with fewer than 3 labelled notes are left out for all",
+  "a crash may be repaired only before a score is shown",
+  "no tuning after the result"
+ ],
+ "limits": [
+  "trained singers, three known songs",
+  "labels are half automatic, from a pitch line, then checked by hand by their makers",
+  "our own notes steer where the loudness changes"
+ ],
+ "files": 103,
+ "sha256": {
+  "tools/hand_over.py": "6eada5320735f73ecc498174125ae42d00bd31b485dbe2e2157247928466c67f",
+  "tools/final_song_test.py": "9df3c910b3f059e413b6a7acf72814557e036139799ff96aae25748ac14001fb",
+  "tools/voice_package.py": "7bcc9f12b4691a82f6c126ce4a3a5d3a34bb6856d64d0d810a314f5d4ff5fa04",
+  "tools/reader_ceiling.py": "c3fbf770c010dc6c670ed5225ce2b8f4d3da63487538257623c8837db7187959",
+  "tools/reader_transfer_lite.py": "27f07597192176b7f824e1dd77cd12c5070a29dcd5d5f26b5431254fc59c9d2e",
+  "src/bpdr_sts/hum_reader.py": "80035625ef0fb123322fec030faf889869b3afb27b0639d045f4567a1cca141b",
+  "src/bpdr_sts/voice_kind.py": "a7ea6c9e6a72272308e2a18a32afbbc622cef968beafe0d36f66a89c8958f89e",
+  "src/bpdr_sts/decomposition.py": "45f7c32f96ec5a60fc6a391d56952101efafbcac9907b7d0c64fc0ba4c147e87",
+  "src/bpdr_sts/preprocess.py": "53bd6f2eaf8c38ce18290234db6b8f8aec251c7094e9850eb5945aa4d57a2199",
+  "src/bpdr_sts/note_repair.py": "c8ec4b8120b7599ad67be879bf9c4e95b4f009da1a7437645eb55d33864d6e11",
+  "results/race/finder_1.pt": "e27ba419ce0f48e230ec7366d0219252ea78d822f13e882eb994f4f85105d636",
+  "results/race/finder_2.pt": "e1d5f3f5be13e46ec4576f464e94014e516d1fc84332cd4cc6afd45c14eeb9d1",
+  "results/race/finder_3.pt": "47ab4fbdd5831564a0dc10e21a46f6ad61a1eaf96ef2bcd4ff831f950768afe7"
+ },
+ "next_part_sha256": {
+  "__init__.py": "8123d2c8d46cd09c75a1ac1935159e22a08d31cc20295b53cadce60b82c79ce8",
+  "annotations.py": "6bf5b1e6d0a3873930afea21aff139e28b7a54f5f671d4e3b47a841dcf81d3eb",
+  "audio.py": "2226a978ff13fced6c39b97f81d40766b42b8dd82239e52884bd8d96510e625a",
+  "energy.py": "11ef219d89e73dc8b83daffd36ef277cb8b152e4f367c29b47b05118245a8d4f",
+  "evaluation.py": "236d6ca2baf2075cacd2c72297034602440e7322de703d1451643ee971af769a",
+  "features.py": "652103ebd65be4cee9c443b0b0cb198f6d9bab655eb0c94324dedce081f38abe",
+  "pipeline.py": "4dfdf6765bf43e9539791f292c9825577936775a042b95b32be0f8d964e8e639",
+  "review.py": "2581019767efb640662f1c88c7ac60ebd685abc090a8c90959d375466266a5b9",
+  "targets.py": "605f7632eda578e20c1fa856bf4883262daa8d040028d4271a476ebb9b0f99aa"
+ }
+}

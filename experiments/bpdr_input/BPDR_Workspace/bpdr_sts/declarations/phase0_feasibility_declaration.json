@@ -1,0 +1,19 @@
+{
+  "experiment_id": "bpdr_sts_phase0_vocoder_feasibility",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-12T05:45:00Z",
+  "purpose": "Pre-registered Phase 0 vocoder & disentangled prosody feasibility check before dataset acquisition and neural training.",
+  "inputs": {
+    "speech_example": "results/studio/examples/speech.wav",
+    "clean_singing_control": "results/studio/examples/clean_hum.wav"
+  },
+  "backends_to_test": ["parselmouth", "world"],
+  "go_no_go_criteria": {
+    "speech_routed_to_bpdr_sts": true,
+    "clean_hum_routed_to_clean_singing": true,
+    "clean_hum_max_abs_diff": 0.0,
+    "min_plateau_fraction_delta": 0.25,
+    "min_prosodic_contour_spearman": 0.70,
+    "min_voiced_preservation_ratio": 0.80
+  }
+}

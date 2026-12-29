@@ -1,0 +1,36 @@
+"""Final test of the hand-over component 1.1 on hummers never used for it. Rules: declarations/component1_hum_test.json. One run, one look.
+python tools/final_hum_test.py declare | run PART OF | score | dry"""
+from hum_hand_over import *
+import hashlib
+import official_notes_test as T, final_song_test as S
+from reader_transfer_lite import half_window
+O = R / "results/component1_hum_test"; DECL = R / "declarations/component1_hum_test.json"; sha = S.sha; CODE = [*(f for f in S.CODE if f != "tools/final_song_test.py"), "tools/final_song_test.py", "tools/final_hum_test.py", "tools/hum_hand_over.py", "tools/reader_labels.py", "src/bpdr_sts/reader_app.py"]
+def use_test(): L.Z = T.LAB; L._zips.cache_clear(); L.audio = lambda k: T.DATA / f"audio/{k}.wav"
+def clips(): use_test(); return [k for k in T.keys("test") if k[:3] in ("M03", "M04", "M05") and L.truth(k) is not None and L.audio(k).is_file()]
+def frozen():
+    d = json.loads(DECL.read_text(encoding="utf-8")); bad = [f for f, h in d["sha256"].items() if sha(R / f) != h] + [f for f, h in d["next_part_sha256"].items() if sha(R.parents[3] / "src/melody_understanding" / f) != h]
+    if bad: sys.exit(f"changed after the declaration: {bad}")
+def one(k, d):
+    from math import gcd; from scipy.signal import resample_poly
+    d.mkdir(parents=True, exist_ok=True); x, sr = sf.read(L.audio(k), always_2d=True); x = x[: 20 * sr]; sf.write(d / "input.wav", x, sr); q = H.prepare(d / "input.wav", d); x, sr = sf.read(d / "input.wav", always_2d=True); x = x[:, int(np.argmax((x ** 2).mean(0)))]; g = gcd(sr, H.SR); n = round(len(x) * H.SR / sr); y = resample_poly(x, H.SR // g, sr // g); y = np.pad(y, (0, max(0, n - len(y))))[:n]; y = y * min(1., .98 / max(np.abs(y).max(), 1e-9)); s = q.get("private", {}); a = np.array(s["read_before"]).reshape(-1, 3) if "read_before" in s else H.next_reader(y); r = {w: a for w in ("as it is", "component", "wrong places", "no loop")}
+    if "read_before" in s: N = np.array(s["inside_notes"]); r["component"] = H.next_reader(sf.read(q["accepted_audio"])[0]); c = {z["at"]: (-z["softer_db"] / 18 if z["side"] == "before" else z["softer_db"] / 12) for z in q["changes"]}; kn = np.array([c.get(round(float(v), 3), 0.) for v in N[:, 0]]); e = H.errors(a, N); on = np.where(np.abs(e) < 1, -np.sign(e) * .5 * (np.abs(e) > .025), 0); r["wrong places"] = H.next_reader(y * H.gain(np.random.default_rng(0).permutation(kn), N[:, 0], n)); r["no loop"] = H.next_reader(y * H.gain(on, N[:, 0], n))
+    r["(half window, as it is)"] = half_window(y, H.SR); return dict(k=k, status=q["handoff_status"], voice=q.get("voice"), message=q["message"], part=q.get("part_changed", 0.), labels=sung(k, min(20, n / H.SR)), read={w: np.asarray(v).tolist() for w, v in r.items()})
+def run(i, m):
+    frozen()
+    for k in clips()[i::m]:
+        p = O / f"{k}.json"
+        if not p.is_file(): t = time.time(); z = one(k, O / "files" / k); p.write_text(json.dumps(z)); print(k, z["status"], round(time.time() - t), "s", flush=True)
+def table(Q, singers):
+    from reader_ceiling import f1; from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import maximum_bipartite_matching as match
+    hit = lambda a, l: match(csr_matrix(((np.abs(a[:, None, 0] - l[None, :, 0]) <= .05) & (a[:, None, 2] == l[None, :, 2])).astype(int)), perm_type="row") >= 0; A = lambda v: np.array(v, float).reshape(-1, 3); who = np.array([q["k"][:3] for q in Q]); I = [np.flatnonzero(who == w) for w in singers]; rng = np.random.default_rng(0); B = [[rng.choice(i, len(i)) for i in I] for _ in range(4000)]; ci = lambda d: np.percentile([np.mean([d[i].mean() for i in b]) for b in B], [2.5, 97.5]).round(1).tolist(); mean = lambda v: float(np.mean([v[i].mean() for i in I])); F = {w: np.array([f1(A(q["read"][w]), A(q["labels"])) for q in Q]) for w in Q[0]["read"]}; r = dict(clips={w: len(i) for w, i in zip(singers, I)}, notes=sum(len(q["labels"]) for q in Q))
+    for w, v in F.items(): d = v - F["as it is"]; h = [(hit(A(q["read"][w]), A(q["labels"])), hit(A(q["read"]["as it is"]), A(q["labels"]))) for q in Q]; r[w] = dict(score=round(mean(v), 1), gain=round(mean(d), 1), range=ci(d), each={s: round(float(d[i].mean()), 1) for s, i in zip(singers, I)}, helped=int(sum((a & ~b).sum() for a, b in h)), harmed=int(sum((b & ~a).sum() for a, b in h)))
+    for w in ("wrong places", "no loop", "(half window, as it is)"): d = F["component"] - F[w]; r["component minus " + w] = [round(mean(d), 1), ci(d)]
+    return r
+def score():
+    frozen(); use_test(); Q = [json.loads((O / f"{k}.json").read_text()) for k in clips()]; good = [q for q in Q if L.steady(q["k"])]; m = table(good, ("M04", "M05")); st = [q["status"] for q in Q]; c = m["component"]; res = dict(MAIN=m, all_published=table(Q, ("M03", "M04", "M05")), status={s: st.count(s) for s in set(st)}, heard_as={v: [q["voice"] for q in Q].count(v) for v in {q["voice"] for q in Q}}, part_changed=round(float(np.mean([q["part"] for q in good])), 3)); res["PASSED"] = bool(c["gain"] >= 5 and c["range"][0] > 0 and c["helped"] >= 3 * c["harmed"] and m["component minus wrong places"][1][0] > 0 and m["component minus no loop"][1][0] > 0 and min(c["each"].values()) > 0); (O / "result.json").write_text(json.dumps(res, indent=1)); print(json.dumps(res))
+def declare():
+    if DECL.is_file(): sys.exit("already declared")
+    O.mkdir(parents=True, exist_ok=True); K = clips(); DECL.write_text(json.dumps(dict(experiment_id="component1_hum_test", declared=time.strftime("%Y-%m-%d %H:%M"), before="his reader and the component were never run on these files; only the note times were used to choose the clips", data="HumTrans official test part, singers M03 M04 M05; published corrected times; pitch = the pitch really hummed in the middle of each note, rounded; first 20 s", component="tools/hand_over.py 1.1 as it is (hums only; singing is handed on unchanged), his analyze_vocal unchanged", MAIN="clips whose published times follow the score at a steady speed (reader_labels.steady, written on 23 December, uses labels only): M04 and M05. The two singers count the same", PASS="gain at least 5 points AND 95% range (recordings resampled inside each singer, 4000 times, seed 0) above 0 AND at least 3 helped for each harmed AND better than wrong places AND better than no loop, both ranges above 0, AND both singers up", also=["all 94 clips with published labels, M03 included", "his reader with half the window"], disclose=["our note finder was scored once on these files on 23 December (another question)", "two or three men, no claim about people in general", "the singing test of the same component did not pass (+2.4, needed 5); both are reported together", "practice hums gave +7.6"], rules=["refused recordings count as unchanged", "a crash may be repaired only before a score is shown", "no tuning after the result"], clips=len(K), sha256={f: sha(R / f) for f in CODE}, next_part_sha256={p.name: sha(p) for p in S.HIS}), indent=1), encoding="utf-8"); print("declared", len(K))
+def dry():
+    import tempfile; K = [k for k in keys() if k[:3] in ("F01", "M01")]; Q = [one(k, Path(tempfile.mkdtemp())) for k in (K[0], K[-1])]; print(json.dumps(table(Q, ("F01", "M01")))[:900])
+if __name__ == "__main__": {"declare": declare, "run": lambda: run(int(sys.argv[2]), int(sys.argv[3])), "score": score, "dry": dry}[sys.argv[1]]()

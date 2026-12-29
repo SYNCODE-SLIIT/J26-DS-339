@@ -1,0 +1,13 @@
+{
+  "experiment_id": "bpdr_sts_phase7_beatgrid_hivd_ablation",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-13T12:05:00Z",
+  "purpose": "Pre-registered Phase 7 sealed NUS-48E ablation comparing Greedy vs Phrase-Window HIVD vs Beat-Grid-Coupled HIVD (HIVD-BG) using identical frozen bpdr_best_v2_1.pt and v3 natural vocoder.",
+  "seed": 339,
+  "bootstrap_resamples": 2000,
+  "excerpt_max_s": 15.0,
+  "frozen_checkpoint": "results/phase2c/bpdr_best_v2_1.pt",
+  "sealed_test_n": 12,
+  "sealed_test_singers": ["JTAN", "VKOW", "ZHIY"],
+  "arms": ["bpdr_sts_greedy", "bpdr_sts_hivd_phrase", "bpdr_sts_hivd_beatgrid"]
+}

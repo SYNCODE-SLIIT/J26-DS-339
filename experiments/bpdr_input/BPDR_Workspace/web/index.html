@@ -57,6 +57,24 @@
           </ul>
         </details>
 
+        <fieldset class="setup" id="setup">
+          <legend>Before you sing</legend>
+          <div class="seg" role="radiogroup" aria-label="How to start">
+            <label><input type="radio" name="start" value="count" checked><span>Give me a count-in</span></label>
+            <label><input type="radio" name="start" value="free"><span>I’ll just sing</span></label>
+          </div>
+          <div class="setup-grid" id="count-options">
+            <label>Height<select id="set-height"><option value="9">Low</option><option value="0" selected>Middle</option><option value="5">High</option></select></label>
+            <label>Mood<select id="set-mode"><option value="major" selected>Bright</option><option value="minor">Sad</option></select></label>
+            <label>Speed<select id="set-speed"><option value="75">Slow</option><option value="100" selected>Medium</option><option value="125">Fast</option></select></label>
+            <button id="btn-hear-start" class="btn btn-secondary" type="button">Hear it</button>
+          </div>
+          <div class="setup-grid">
+            <label>Style<select id="set-genre"><option value="">No preference</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="folk">Folk</option><option value="country">Country</option><option value="soul">Soul</option><option value="jazz">Jazz</option><option value="electronic">Electronic</option></select></label>
+          </div>
+          <p class="small muted" id="setup-note">You hear your home chord, then four clicks. Start singing after the fourth click and keep that speed. This tells the next stages your key and beat, so they do not have to guess.</p>
+        </fieldset>
+
         <div class="recorder" id="recorder">
           <button id="btn-record" class="record-btn" type="button" aria-pressed="false" disabled>
             <span class="record-dot" aria-hidden="true"></span>
@@ -128,6 +146,7 @@
         </div>
         <ul class="reasons" id="verdict-reasons"></ul>
         <div id="verdict-guidance" class="note warn" hidden></div>
+        <p id="verdict-tune" class="note warn" hidden></p>
         <details class="more" id="speech-box" hidden>
           <summary>This sounds like speech. Optional creative preview</summary>
           <p class="small">Outside the research claim: turn the rhythm of your speech into a simple tune. It is not used by the next stage.</p>
@@ -192,21 +211,50 @@
       </div>
     </section>
 
+    <!-- ============ Home note question (part of step 3) ============ -->
+    <section id="step-key" class="panel" aria-labelledby="h-key" hidden>
+      <h1 id="h-key" tabindex="-1">Which one sounds finished?</h1>
+      <p class="lead" id="key-lead"></p>
+      <div class="options">
+        <div class="option"><strong>1 · First ending</strong><div class="chips" id="key-chip-a"></div><button class="btn btn-primary" type="button" data-key="optA">Choose 1</button></div>
+        <div class="option"><strong>2 · Second ending</strong><div class="chips" id="key-chip-b"></div><button class="btn btn-primary" type="button" data-key="optB">Choose 2</button></div>
+      </div>
+      <div class="actions"><button class="btn btn-secondary" type="button" data-key="skip">I can’t tell</button></div>
+    </section>
+
     <!-- ============ Step 4: Ready ============ -->
     <section id="step-4" class="panel" aria-labelledby="h-4" hidden>
       <h1 id="h-4" tabindex="-1">Your melody is ready</h1>
       <p class="lead" id="ready-lead"></p>
-      <ul class="reasons" id="ready-points"></ul>
+      <p id="tune-warning" class="note warn" hidden></p>
+      <h2 class="h-sub spaced">Hear it with chords</h2>
+      <p class="small muted" id="chords-note"></p>
+      <div class="actions"><button id="btn-chords" class="btn btn-secondary" type="button">Make chords again</button></div>
+      <audio id="chords-audio" controls hidden></audio>
+      <p class="chord-line" id="chord-line" hidden></p>
+      <h2 class="h-sub spaced">Your recording</h2>
       <audio id="final-audio" controls preload="auto"></audio>
-      <p class="small muted">Next in Harmony Lab: melody analysis, then chords. Those stages are not part of this demo screen.</p>
+      <ul class="reasons" id="ready-points"></ul>
+
+      <h2 class="h-sub spaced">What the next stages will know</h2>
+      <dl class="kv" id="context-kv"></dl>
+      <div class="actions"><button id="btn-change-key" class="btn btn-secondary" type="button">Check my home note</button><button id="btn-tap-open" class="btn btn-secondary" type="button">Tap the beat</button></div>
+      <div id="tap-box" class="note" hidden>
+        <p>Press start, then tap once on every beat of your recording. Make the first tap on a “one”. You need at least 8 taps.</p>
+        <div class="actions"><button id="btn-tap" class="btn btn-primary tap" type="button">Start</button><button id="btn-tap-done" class="btn btn-secondary" type="button" disabled>Use my taps</button></div>
+        <p class="small muted" id="tap-count" role="status"></p>
+        <audio id="tap-audio" preload="auto"></audio>
+      </div>
+
+
       <div class="actions">
-        <button id="btn-another" class="btn btn-primary" type="button">Record another take</button>
+        <button id="btn-another" class="btn btn-secondary" type="button">Record another take</button>
         <button id="btn-delete" class="btn btn-danger" type="button">Delete my recording now</button>
       </div>
       <p id="delete-note" class="note ok" role="status" hidden></p>
 
       <details class="more" id="receipt">
-        <summary>For examiners: hand-off receipt (v0.2)</summary>
+        <summary>For examiners: hand-off receipt (v0.4)</summary>
         <dl class="kv" id="receipt-kv"></dl>
         <p class="small">Per-span intent map. <span class="tag">proposal</span> fields need a teammate to adopt them before they have any effect on the live pipeline. The trust values are hand-set heuristics, not calibrated.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Per-span intent map"><table class="table" id="intent-table"></table></div>

@@ -23,6 +23,9 @@ const state = {
   recording: false,
   autoTrim: true,
   analysing: false,
+  run: 0,              // counts takes, so a late answer never lands on a newer take
+  capture: {},         // what was fixed before singing: home chord, speed, first beat, style
+  context: null,
 };
 
 /* ---------------------------------------------------------------- helpers */
@@ -124,9 +127,10 @@ async function ensureSession() {
 }
 
 function resetTake() {
-  for (const id of ["player", "clip-audio", "preview-audio", "final-audio", "speech-audio"]) {
+  for (const id of ["player", "clip-audio", "preview-audio", "final-audio", "speech-audio", "tap-audio", "chords-audio"]) {
     const a = $(id); if (a) { a.pause(); a.removeAttribute("src"); a.load(); }
   }
+  state.run += 1; state.capture = {}; state.context = null; $("step-key").hidden = true; $("tap-box").hidden = true;
   state.take = null; state.verdict = null; state.questions = []; state.qi = 0;
   state.answers = []; state.centredIds = []; state.edits = [];
   $("preview-panel").hidden = true;
@@ -146,6 +150,7 @@ function resetTake() {
 
 function setCaptureEnabled(on) {
   $("btn-record").disabled = !on;
+  $("btn-hear-start").disabled = !on;
   $("btn-room").disabled = !on;
   $("btn-load-example").disabled = !on;
   $("file-upload").disabled = !on;
@@ -195,7 +200,38 @@ function micErrorMessage(err) {
   }
 }
 
-async function startMic(maxSeconds, onFrame, onAutoStop) {
+/* Home chord, then four clicks, on the audio clock. Returns the time of beat 1. All sound ends before the recording is kept. */
+function playCountIn(ctx, tonic, mode, bpm) {
+  const beat = 60 / bpm, t0 = ctx.currentTime + 0.15, chordLen = Math.max(1.2, 2 * beat);
+  const note = (freq, at, len, gain, type = "triangle") => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + 0.01); g.gain.setValueAtTime(gain, at + len * 0.6); g.gain.linearRampToValueAtTime(0, at + len);
+    o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
+  };
+  const root = 48 + (tonic > 6 ? tonic - 12 : tonic);      // so Low (A) really is below Middle (C) and High (F)
+  [0, mode === "minor" ? 3 : 4, 7, 12].forEach((i) => note(440 * 2 ** ((root + i - 69) / 12), t0, chordLen, 0.09));
+  const clicks = t0 + chordLen + 0.1;
+  for (let i = 0; i < 4; i++) note(i ? 1100 : 1500, clicks + i * beat, 0.05, 0.25, "square");
+  return clicks + 4 * beat;
+}
+const wantsCount = () => document.querySelector('input[name="start"]:checked').value === "count";
+function setupChoice() {
+  return { tonic_pc: Number($("set-height").value), mode: $("set-mode").value, tempo_bpm: Number($("set-speed").value) };
+}
+document.querySelectorAll('input[name="start"]').forEach((r) => r.addEventListener("change", () => {
+  $("count-options").hidden = !wantsCount();
+  $("setup-note").textContent = wantsCount()
+    ? "You hear your home chord, then four clicks. Start singing after the fourth click and keep that speed. This tells the next stages your key and beat, so they do not have to guess."
+    : "Sing any way you like. We will guess your home note, and you can check it afterwards. We will guess your beat too, and you can correct it by tapping. For the best chords, use the count-in.";
+}));
+$("btn-hear-start").addEventListener("click", async () => {
+  const b = $("btn-hear-start"); b.disabled = true;
+  const ctx = new AudioContext(), c = setupChoice();
+  try { await ctx.resume(); const end = playCountIn(ctx, c.tonic_pc, c.mode, c.tempo_bpm); await new Promise((r) => setTimeout(r, (end - ctx.currentTime) * 1000)); } finally { await ctx.close(); b.disabled = false; }
+});
+
+async function startMic(maxSeconds, onFrame, onAutoStop, countIn = null) {
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   if (!window.isSecureContext && !local) { const e = new Error("insecure"); e.code = "INSECURE"; throw e; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioWorkletNode) {
@@ -220,7 +256,12 @@ async function startMic(maxSeconds, onFrame, onAutoStop) {
   mute.gain.value = 0;                      // keep the graph alive without playing the mic back
   const chunks = [];
   let peak = 0, maxPeak = 0, n = 0;
+  // With a count-in, keep sound only from half a beat before beat 1, so neither the chord nor a click is in the recording.
+  let beatOne = null, keepFrom = 0, firstKept = null;
+  if (countIn) { beatOne = playCountIn(ctx, countIn.tonic_pc, countIn.mode, countIn.tempo_bpm); keepFrom = beatOne - 30 / countIn.tempo_bpm; }
   node.port.onmessage = (ev) => {
+    if (ev.data.time < keepFrom) return;
+    if (firstKept === null) firstKept = ev.data.time;
     chunks.push(ev.data.samples);
     n += ev.data.samples.length;
     peak = Math.max(peak * 0.9, ev.data.peak);
@@ -232,7 +273,7 @@ async function startMic(maxSeconds, onFrame, onAutoStop) {
   const tick = setInterval(() => {
     // Elapsed time is measured in captured audio, so the 20 s cap is exactly 20 s of sound.
     const el = n / ctx.sampleRate;
-    onFrame(el, peak, maxPeak);
+    onFrame(el, peak, maxPeak, beatOne === null ? 0 : beatOne - ctx.currentTime);
     if (el >= maxSeconds && !finished) onAutoStop();
   }, 60);
   stream.getAudioTracks()[0].addEventListener("ended", () => { if (!finished) onAutoStop(); });
@@ -244,8 +285,10 @@ async function startMic(maxSeconds, onFrame, onAutoStop) {
     source.disconnect(); node.disconnect();
     stream.getTracks().forEach((t) => t.stop());
     const rate = ctx.sampleRate;
+    // The singer hears each click a little late (speaker delay), so their beat 1 is late by the same amount.
+    const firstBeat = beatOne === null || firstKept === null ? null : beatOne - firstKept + (ctx.outputLatency || 0);
     await ctx.close();
-    return { ...encodeWAV(chunks, rate), maxPeak };
+    return { ...encodeWAV(chunks, rate), maxPeak, firstBeat };
   };
   return { stop };
 }
@@ -274,16 +317,25 @@ $("btn-record").addEventListener("click", async () => {
   if (state.recording) { await finishRecording(); return; }
   if (!$("consent").checked) { banner("Please tick the box about how your recording is handled first."); return; }
   try {
-    state.recorder = await startMic(MAX_SECONDS, (el, peak, maxPeak) => {
+    state.countIn = wantsCount() ? setupChoice() : null;
+    $("setup").disabled = true;
+    state.recorder = await startMic(MAX_SECONDS, (el, peak, maxPeak, wait) => {
+      if (wait > 0) {
+        $("rec-timer").textContent = "Get ready…";
+        const left = Math.ceil(wait / (60 / state.countIn.tempo_bpm));
+        setMeter(0, 0, left > 4 ? "Listen: this is your home chord." : `Sing in ${left}…`);
+        return;
+      }
       $("rec-timer").innerHTML = `${fmtTime(Math.min(el, MAX_SECONDS))} <span class="muted">/ 0:20</span>`;
       setMeter(peak, maxPeak, levelText(peak, maxPeak));
       $("clip-warning").hidden = maxPeak < 0.99;
-    }, () => finishRecording());
+    }, () => finishRecording(), state.countIn);
     state.recording = true;
     btn.setAttribute("aria-pressed", "true");
     $("record-label").textContent = "Stop";
     announce("Recording started");
   } catch (err) {
+    $("setup").disabled = false;
     banner(micErrorMessage(err));
   }
 });
@@ -295,13 +347,16 @@ async function finishRecording() {
   btn.setAttribute("aria-pressed", "false");
   $("record-label").textContent = "Start recording";
   const rec = state.recorder; state.recorder = null;
+  $("setup").disabled = false;
   const out = await rec.stop();
   if (!out) return;
-  if (out.seconds < 0.8) { banner("That recording was too short. Press record and sing for at least a second."); return; }
+  if (out.seconds < 0.8) { setMeter(0, 0, "Press record, then sing or hum."); banner("That recording was too short. Press record and sing for at least a second."); return; }
   announce("Recording stopped");
   const fd = new FormData();
   fd.append("file", out.blob, "recording.wav");
-  await sendAudio({ body: fd, label: "Your recording" });
+  const fixed = state.countIn && out.firstBeat !== null
+    ? { ...state.countIn, metre: 4, first_beat_s: Math.round(out.firstBeat * 1e4) / 1e4 } : {};
+  await sendAudio({ body: fd, label: "Your recording", capture: fixed });
 }
 
 /* Room check: 3 s of silence */
@@ -364,7 +419,8 @@ async function loadExamples() {
   } catch (_) { $("examples").hidden = true; }
 }
 
-async function sendAudio({ body, headers, label }) {
+async function sendAudio({ body, headers, label, capture = {} }) {
+  state.capture = capture;      // an uploaded file has no captured key or beat
   try {
     await ensureSession();
     announce("Uploading your recording");
@@ -453,7 +509,8 @@ async function runCheck() {
   showProgress(3, "Starting…");
   startPolling();
   try {
-    const res = await post(`/api/sessions/${state.sid}/analyze`, { intent: "unsure", strategy: "eig", k: 3, auto_trim: state.autoTrim });
+    const res = await post(`/api/sessions/${state.sid}/analyze`, { intent: "unsure", strategy: "eig", k: 3, auto_trim: state.autoTrim,
+      capture: { ...state.capture, genre: $("set-genre").value || null } });
     showProgress(100, "Done");
     state.verdict = res.verdict;
     renderVerdict(res.verdict);
@@ -492,6 +549,7 @@ function renderVerdict(v) {
     g.replaceChildren(h("strong", { text: "What to do" }), h("ul", { class: "reasons" }, v.guidance.map((x) => h("li", { text: x }))));
   } else g.hidden = true;
 
+  $("verdict-tune").hidden = !(ok && v.tune_warning); $("verdict-tune").textContent = v.tune_warning ? `${v.tune_warning} You can continue, or try again.` : "";
   $("speech-box").hidden = !v.speech_detected;
   $("btn-continue").hidden = !ok;
   announce(title);
@@ -838,9 +896,110 @@ $("btn-apply").addEventListener("click", async () => {
 /* ----------------------------------------------------------- step 4: ready */
 
 async function toReady() {
+  state.context = await api(`/api/sessions/${state.sid}/context`);
+  const q = state.context.key_question;
+  if (q.needed && !q.answered) { showKeyQuestion(q.reason); return; }
+  await finishReady();
+}
+
+function showKeyQuestion(reason) {
+  player.pause(); clip.pause(); $("final-audio").pause(); $("chords-audio").pause();
+  const c = state.context;
+  if (!c.key_clips) { banner("This take is too short to compare two endings."); return; }
+  $("step-3").hidden = true; $("step-4").hidden = true; $("step-key").hidden = false;
+  $("key-lead").textContent = {
+    conflict: "Your tune does not seem to fit the home chord you heard before singing. Both clips play your tune between two chords. Pick the one where the end feels like home.",
+    unsure: "We are not sure where your tune feels at home. Both clips play your tune between two chords. Pick the one where the end feels like home.",
+  }[reason] || "Both clips play your tune between two chords. Pick the one where the end feels like home.";
+  $("key-chip-a").replaceChildren(chip("Hear option 1", c.key_clips.optA));
+  $("key-chip-b").replaceChildren(chip("Hear option 2", c.key_clips.optB));
+  $("h-key").focus({ preventScroll: true }); window.scrollTo({ top: 0 });
+  announce("Which one sounds finished?");
+}
+document.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", async () => {
+  clip.pause(); resetChips(); clearBanner();
+  try {
+    state.context = await post(`/api/sessions/${state.sid}/context`, { key_choice: b.dataset.key });
+    $("step-key").hidden = true;
+    await finishReady();
+  } catch (err) { $("step-key").hidden = false; banner(err.message); }
+}));
+
+const FROM = { captured: "set before you sang", user: "you told us", estimated: "our guess", unknown: "not known" };
+function renderContext(c) {
+  const row = (name, f, show) => [h("dt", { text: name }), h("dd", { text: f.value == null ? "Not known" : `${show(f.value)} (${FROM[f.source]})` })];
+  $("context-kv").replaceChildren(
+    ...row("Home note", c.tonic_pc, (v) => `${NOTE_NAMES[v]} ${c.mode.value}`),
+    ...row("Speed", c.tempo_bpm, (v) => `${Math.round(v)} beats a minute`),
+    ...row("First beat", c.first_beat_s, (v) => `${v.toFixed(2)} s`),
+    ...row("Length", c.bars_available, (v) => `${v} bar${v === 1 ? "" : "s"}`),
+    ...row("Style", c.genre, (v) => v[0].toUpperCase() + v.slice(1)));
+  $("btn-change-key").hidden = !c.key_clips;
+  const miss = c.missing_for_chords;
+  $("tune-warning").hidden = !c.tune_warning; $("tune-warning").textContent = c.tune_warning || "";
+  $("btn-chords").disabled = miss.length > 0;
+  $("chords-note").textContent = miss.some((m) => m === "tempo_bpm" || m === "first_beat_s")
+    ? "We do not know the beat of this recording yet. Press “Tap the beat”, or record with a count-in."
+    : miss.length ? "We could not find a home note in this recording." : `The team’s chord models will suggest chords for this tune.${c.bars_available.value < 8 ? " It is shorter than 8 bars, so it is repeated for them." : ""}${c.tempo_bpm.source === "estimated" ? " We guessed your beat. If the chords change at the wrong moment, press “Tap the beat”." : ""}${c.tonic_pc.source === "estimated" ? " Your home note is only our guess. If the chords sound wrong, press “Check my home note”." : ""}`;
+}
+
+function renderChords(r) {
+  $("chords-audio").hidden = !r; $("chord-line").hidden = !r;
+  if (!r) { $("chords-audio").pause(); $("chords-audio").removeAttribute("src"); return; }
+  $("chords-audio").src = `${r.audio_url}?v=${Date.now()}`;
+  const seq = r.chords.map((c) => c.label).filter((l, i, a) => l !== a[i - 1]);
+  const nice = (l) => l === "N" ? "no chord" : l.replace(":maj7", "maj7").replace(":min7", "m7").replace(":maj", "").replace(":min", "m").replace(":", "");
+  $("chord-line").textContent = `Chords: ${seq.map(nice).join(" · ")}`;
+}
+
+$("btn-change-key").addEventListener("click", () => showKeyQuestion(null));
+$("btn-chords").addEventListener("click", makeChords);
+async function makeChords() {
+  const b = $("btn-chords"); b.disabled = true; b.textContent = "Making chords…"; clearBanner(); $("final-audio").pause();
+  const run = state.run;
+  try {
+    const made = await post(`/api/sessions/${state.sid}/chords`);
+    if (run !== state.run) { b.textContent = "Make chords again"; return; }                 // a new take was started meanwhile
+    renderChords(made); announce("Your chords are ready"); $("chords-audio").focus({ preventScroll: true }); await refreshReceipt();
+  } catch (err) { if (run === state.run) banner(err.message); }
+  b.disabled = false; b.textContent = "Make chords again";
+}
+
+/* ---- tap the beat: times come from the audio element, so they are on the recording's own clock */
+let taps = [];
+const tapAudio = $("tap-audio");
+function tapReset() { taps = []; tapAudio.pause(); $("btn-tap").textContent = "Start"; $("btn-tap-done").disabled = true; $("tap-count").textContent = ""; }
+$("btn-tap-open").addEventListener("click", () => { const box = $("tap-box"); box.hidden = !box.hidden; tapReset(); if (!box.hidden) { tapAudio.src = $("final-audio").src; $("btn-tap").focus(); } });
+$("btn-tap").addEventListener("pointerdown", (e) => { e.preventDefault(); $("btn-tap").focus(); tapOnce(); });
+$("btn-tap").addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); tapOnce(); } });
+$("btn-tap").addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); });      // no second tap on release
+$("btn-tap").addEventListener("click", (e) => { if (e.detail === 0) tapOnce(); });      // screen readers send a click only
+function tapOnce() {
+  if (tapAudio.paused) {
+    tapReset(); $("final-audio").pause(); $("chords-audio").pause(); tapAudio.currentTime = 0;
+    tapAudio.play().then(() => { $("btn-tap").textContent = "Tap"; }).catch(() => banner("Your browser blocked playback. Press start again."));
+    return;
+  }
+  taps.push(tapAudio.currentTime);
+  $("tap-count").textContent = `${taps.length} tap${taps.length === 1 ? "" : "s"}`;
+  $("btn-tap-done").disabled = taps.length < 8;
+}
+tapAudio.addEventListener("ended", () => { $("btn-tap").textContent = "Start again"; });
+$("btn-tap-done").addEventListener("click", async () => {
+  clearBanner(); tapAudio.pause();
+  try {
+    state.context = await post(`/api/sessions/${state.sid}/context`, { taps_s: taps });
+    $("tap-box").hidden = true; renderContext(state.context); renderChords(null); announce("Your beat is saved"); await makeChords();
+  } catch (err) { tapReset(); banner(err.message); }
+});
+
+async function refreshReceipt() { renderReceipt(await api(`/api/sessions/${state.sid}/handoff`)); }
+
+async function finishReady() {
   const hf = await api(`/api/sessions/${state.sid}/handoff`);
   renderReady(hf);
   setStep(4);
+  if (!hf.chords && !state.context.missing_for_chords.length) await makeChords();
 }
 
 function renderReady(hf) {
@@ -860,6 +1019,14 @@ function renderReady(hf) {
   $("ready-lead").textContent = "Your take passed the checks and is ready to be turned into harmony.";
   $("ready-points").replaceChildren(...points.map((p) => h("li", { text: p })));
   $("final-audio").src = hf.accepted_audio_url;
+  state.context = hf.musical_context;
+  if (hf.musical_context) renderContext(hf.musical_context);
+  renderChords(hf.chords);
+  renderReceipt(hf);
+}
+
+function renderReceipt(hf) {
+  const ua = hf.user_answers || {};
 
   const kv = [
     ["Status", hf.status], ["Schema", hf.schema], ["Session", `${state.sid.slice(0, 8)}…`],

@@ -30,9 +30,12 @@ from starlette.staticfiles import StaticFiles
 import uvicorn
 
 from ..studio import (
+    beat_guess,
     boundary,
+    chord_preview,
     confirmation,
     evidence as E,
+    musical_context,
     pipeline,
     question_engine as qe,
     retention,
@@ -70,6 +73,11 @@ CLAIMS_LEDGER = {
             "claim": "Reference-free blind repair of small pitch errors is information-limited (honest negative result)",
             "evidence": "Blind detection AUROC 0.62-0.64; 4 model families tie around ~10% verified repairs; R2 weight-matched control (12/12 healthy fits) fails delivery gate on dev and on 20 pooled public held-out singers under both Parselmouth (24.10-25.07 c on +25 c shifts; bpdr minus aug = -0.49 c [-0.96, -0.02], bpdr minus frame = -1.13 c [-2.21, -0.13]) and librosa control (23.87-24.98 c; -0.70 c, -1.28 c), while original-audio harm triples (3.38-3.77 c vs 1.00-1.19 c dev).",
             "limit": "BPDR's <1.2 c difference is statistically nonzero on 20 held-out singers but practically negligible (24 c MAE failure); earlier 4-view bpdr_multiview_repair_benchmark is RETRACTED (I-18 target leakage).",
+        },
+        {
+            "claim": "Knowing the key gives the chord models better input than guessing it (RQ2a, best case)",
+            "evidence": "15 held-out Vocadito singers, 19 clips, one declared run: chord agreement 0.340 vs 0.192, +0.148 [0.026, 0.310]. Asking when unsure: -0.012 [-0.042, +0.023] with 80% right simulated answers and +0.014 [-0.006, +0.047] with perfect ones, not established.",
+            "limit": "The given key is also the reference key, answers are simulated and one tempo is assumed. No singer has yet recorded with the count-in. Chord quality was not measured.",
         },
         {
             "claim": "Praat/Parselmouth TD-PSOLA span repair (R-4) and AIC v0.3 development simulation",
@@ -220,7 +228,7 @@ async def health(request: Request) -> JSONResponse:
         "status": "ok",
         "application": "bpdr_component1_aic",
         "boundary_checkpoint": str(boundary.DEFAULT_CHECKPOINT.name),
-        "schema_handoff": "bpdr_studio_handoff/0.3",
+        "schema_handoff": "bpdr_studio_handoff/0.4",
     })
 
 
@@ -244,7 +252,7 @@ async def list_examples(request: Request) -> JSONResponse:
             })
     voc1 = WORKSPACE / "datasets" / "vocadito" / "Audio" / "vocadito_1.wav"
     if voc1.is_file():
-        items.append({"name": "vocadito_1.wav", "label": "Vocadito real singing sample (vocadito_1)"})
+        items.insert(0, {"name": "vocadito_1.wav", "label": "A real singer (Vocadito 1)"})
     return JSONResponse({"examples": items})
 
 
@@ -358,6 +366,8 @@ async def api_upload_audio(request: Request) -> JSONResponse:
         shutil.copy2(cand, raw_path)
         source_label = ex_name
 
+    for old in ("chords", "context", "context_notes"):      # they describe the previous take in this session
+        sess.pop(old, None)
     try:
         x_full, meta = E.load_mono(raw_path, max_s=None)
     except Exception as exc:
@@ -439,6 +449,7 @@ def _parse_analyze_params(body: Any) -> Dict[str, Any]:
         "k": _as_int(body.get("k", qe.DEFAULT_K), "k", 0, qe.MAX_K),
         "auto_trim": bool(body.get("auto_trim", True)),
         "time_range": time_range,
+        "capture": musical_context.parse_capture(body.get("capture")),
     }
 
 
@@ -623,6 +634,28 @@ def _analyze_job(sid: str, sess: Dict[str, Any], params: Dict[str, Any]) -> Resp
             accepted_wav = out_dir / "accepted.wav"
             shutil.copy2(prep_wav, accepted_wav)
 
+            tune = _heard_notes(res["notes"])
+            offset_s = float((res.get("phrase_selection") or {}).get("start_s") or 0.0)
+            context = musical_context.build(tune, params["capture"], offset_s)
+            if context["tempo_bpm"]["value"] is None and context["first_beat_s"]["value"] is None:
+                beat = beat_guess.guess_beat(tune)
+                if beat:
+                    for name in ("tempo_bpm", "first_beat_s"):
+                        context[name] = {"value": beat[name], "source": "estimated", "confidence": beat["fit"]}
+                    context["metre"] = {"value": 4, "source": "estimated", "confidence": None}
+                    musical_context.refresh_bars(context, tune)
+            context["tune_warning"] = verdict["tune_warning"] = beat_guess.tune_warning(tune, dur)
+            if tune and len(context["key_candidates"]) == 2:
+                chord_preview.render_key_question(tune, context["key_candidates"], out_dir)
+            else:
+                context["key_question"].update(needed=False, reason=None)
+            if context["key_question"]["reason"] == "unsure":
+                # Held-out test (rq2a_results.json): asking whenever unsure was not shown to help, even with perfect answers.
+                # The question stays one tap away; it only opens by itself when the tune does not fit the captured home chord.
+                context["key_question"]["needed"] = False
+            sess["context"], sess["context_notes"] = context, tune
+            sess.pop("chords", None)
+
             verdict.update({
                 "duration_s": round(dur, 3),
                 "accepted_audio": str(accepted_wav),
@@ -665,6 +698,9 @@ def _analyze_job(sid: str, sess: Dict[str, Any], params: Dict[str, Any]) -> Resp
 
         elapsed_s = round(time.perf_counter() - t_start, 3)
         verdict["processing_elapsed_s"] = elapsed_s
+        if status not in ("ACCEPT_UNCHANGED", "ACCEPT_PREPARED"):
+            sess.pop("context", None)
+            sess.pop("context_notes", None)
         sess["status"] = status
         sess["verdict"] = verdict
         sess["job"] = {"job_id": job_id, "state": "complete", "step": "done", "progress": 100, "elapsed_s": elapsed_s}
@@ -677,6 +713,89 @@ def _analyze_job(sid: str, sess: Dict[str, Any], params: Dict[str, Any]) -> Resp
         return _json_err("Analysis failed on this recording. Please try another take.", 500)
     finally:
         sessions.release_job_lock()
+
+
+def _heard_notes(notes: Dict[str, Any]) -> List[Dict[str, Any]]:
+    found = notes.get("after_fasttnet_boundary_hints") or notes.get("after_prepared_pesto") or []
+    return [{k: float(n[k]) for k in ("onset_s", "duration_s", "pitch_midi")} for n in found]
+
+
+def _context_view(sid: str, context: Dict[str, Any]) -> Dict[str, Any]:
+    base = f"/api/sessions/{sid}/files/prepared"
+    ready = len(context["key_candidates"]) == 2
+    return {**context, "missing_for_chords": musical_context.missing_for_chords(context),
+            "key_clips": {"optA": f"{base}/key_optA.wav", "optB": f"{base}/key_optB.wav"} if ready else None}
+
+
+def _load_context(request: Request) -> Any:
+    """(sid, session) for an accepted take, or an error response."""
+    sid = request.path_params["session_id"]
+    try:
+        sess = sessions.load_session(sid)
+    except FileNotFoundError:
+        return _json_err("Session not found", 404)
+    except ValueError as exc:
+        return _json_err(str(exc), 400)
+    if "context" not in sess:
+        return _json_err("There is no accepted recording in this session yet.", 400)
+    return sid, sess
+
+
+async def api_context(request: Request) -> JSONResponse:
+    """Read the musical setting, or add one thing the singer told us: the home note, tapped beats or the genre."""
+    got = _load_context(request)
+    if isinstance(got, Response):
+        return got
+    sid, sess = got
+    context = sess["context"]
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            if not isinstance(body, dict) or len(body) != 1:
+                raise ValueError("Send exactly one of 'key_choice', 'taps_s' or 'genre'.")
+            if "key_choice" in body:
+                musical_context.answer_key(context, body["key_choice"])
+            elif "taps_s" in body:
+                for name, value in musical_context.beats_from_taps(body["taps_s"]).items():
+                    context[name] = {"value": value, "source": "user", "confidence": None}
+                context["metre"] = {"value": 4, "source": "user", "confidence": None}
+                musical_context.refresh_bars(context, sess["context_notes"])
+            elif "genre" in body:
+                context["genre"] = {"value": musical_context.parse_capture({"genre": body["genre"]})["genre"], "source": "user", "confidence": None}
+            else:
+                raise ValueError("Send exactly one of 'key_choice', 'taps_s' or 'genre'.")
+        except (ValueError, KeyError, TypeError) as exc:
+            return _json_err(str(exc) if type(exc) is ValueError else "That request could not be read.", 422)
+        sess.pop("chords", None)              # chords made with the old setting no longer describe this take
+        sessions.save_session(sid, sess)
+    return JSONResponse(_context_view(sid, context))
+
+
+async def api_chords(request: Request) -> Response:
+    got = _load_context(request)
+    if isinstance(got, Response):
+        return got
+    sid, sess = got
+    missing = musical_context.missing_for_chords(sess["context"])
+    if missing:
+        return JSONResponse({"error": "We need the beat and the home note of your tune before chords can be made.", "missing": missing}, status_code=409)
+    return await anyio.to_thread.run_sync(_chords_job, sid, sess)
+
+
+def _chords_job(sid: str, sess: Dict[str, Any]) -> Response:
+    if not sessions.wait_for_job_slot(timeout_s=180.0):
+        return _json_err("The server is busy right now. Please try again in a moment.", 503)
+    out_dir = sessions.session_path(sid) / "prepared"
+    try:
+        made = chord_preview.make_chords(out_dir / "accepted.wav", sess["context"], out_dir / "with_chords.wav")
+    except Exception:
+        traceback.print_exc()
+        return _json_err("The chord stage could not run on this take. Your recording is still saved.", 503)
+    finally:
+        sessions.release_job_lock()
+    sess["chords"] = {**made, "made_from_sha256": _sha256_file(out_dir / "accepted.wav"), "audio_url": f"/api/sessions/{sid}/files/prepared/with_chords.wav"}
+    sessions.save_session(sid, sess)
+    return JSONResponse(sess["chords"])
 
 
 async def api_get_verdict(request: Request) -> JSONResponse:
@@ -971,6 +1090,7 @@ def _repair_inner(sid: str, sess: Dict[str, Any], approved_ids: List[int]) -> Re
             else:
                 row["edit_outcome"] = "reverted_by_singer"
     aic["repairs"] = repair_summary
+    sess.pop("chords", None)
     sessions.save_session(sid, sess)
     return JSONResponse(repair_summary)
 
@@ -991,7 +1111,7 @@ async def api_handoff(request: Request) -> JSONResponse:
     status = verdict["status"]
     if status in ("RERECORD_REQUIRED", "TECHNICAL_FAILURE"):
         return JSONResponse({
-            "schema": "bpdr_studio_handoff/0.3",
+            "schema": "bpdr_studio_handoff/0.4",
             "session_id": sid,
             "status": status,
             "accepted_audio": None,
@@ -1012,7 +1132,7 @@ async def api_handoff(request: Request) -> JSONResponse:
     aic = sess.get("aic", {})
 
     # Update sidecar with v0.2 AIC fields (marked proposal where teammate adoption is needed)
-    sidecar["schema"] = "bpdr_studio_handoff/0.3"
+    sidecar["schema"] = "bpdr_studio_handoff/0.4"
     sidecar["intent_map"] = {
         "status_tag": "proposal",
         "adoption_note": "Vishwa adopts confirmed_boundary as a segmentation constraint.",
@@ -1021,12 +1141,18 @@ async def api_handoff(request: Request) -> JSONResponse:
     sidecar["trust_curve"] = aic.get("trust_curve", {"status_tag": "proposal", "times_s": [], "trust": []})
     sidecar["user_answers"] = aic.get("user_answers")
     sidecar["repairs"] = aic.get("repairs")
+    context = sess.get("context")
+    sidecar["musical_context"] = context
+    sidecar["versions"] = {
+        "as_sung": {"file": "prepared.wav", "sha256": _sha256_file(out_dir / "prepared.wav")},
+        "repaired": {"file": "accepted.wav", "sha256": _sha256_file(accepted_wav)} if (aic.get("repairs") or {}).get("applied_count") else None,
+    }
     sidecar = _scrub_paths(sidecar)
     sidecar_path.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
 
     sha_val = _sha256_file(accepted_wav)
     return JSONResponse(_scrub_paths({
-        "schema": "bpdr_studio_handoff/0.3",
+        "schema": "bpdr_studio_handoff/0.4",
         "session_id": sid,
         "status": status,
         "accepted_audio": str(accepted_wav),
@@ -1038,6 +1164,9 @@ async def api_handoff(request: Request) -> JSONResponse:
         "trust_curve": sidecar["trust_curve"],
         "user_answers": sidecar["user_answers"],
         "repairs": aic.get("repairs"),
+        "musical_context": _context_view(sid, context) if context else None,
+        "versions": sidecar["versions"],
+        "chords": sess.get("chords"),
         "state_legend": INTENT_STATE_LEGEND,
         "question_policy": {
             "engine_policy_hash": qe.policy_hash(),
@@ -1047,7 +1176,7 @@ async def api_handoff(request: Request) -> JSONResponse:
         },
         "downstream_contracts": [
             {"owner": "Vishwa (Melody Understanding)", "consumes": "accepted.wav + sidecar.json + confirmed_boundary", "status": "proposal (needs Vishwa adoption for sidecar/constraints)"},
-            {"owner": "Pasan (Chord Planning)", "consumes": "notes + beat grid + optional trust_curve", "status": "proposal (needs Pasan decision on trust_curve)"},
+            {"owner": "Pasan (Chord Planning)", "consumes": "notes + beat grid + musical_context (key, tempo, first beat) + optional trust_curve", "status": "proposal (needs Pasan adoption of musical_context and trust_curve)"},
             {"owner": "Rahul (Chord Refinement)", "consumes": "melody + planned chords", "status": "unchanged"},
         ],
         "sidecar": sidecar,
@@ -1195,6 +1324,8 @@ routes = [
     Route("/api/sessions/{session_id}/answers", api_submit_answers, methods=["POST"]),
     Route("/api/sessions/{session_id}/repair", api_repair, methods=["POST"]),
     Route("/api/sessions/{session_id}/handoff", api_handoff),
+    Route("/api/sessions/{session_id}/context", api_context, methods=["GET", "POST"]),
+    Route("/api/sessions/{session_id}/chords", api_chords, methods=["POST"]),
     Route("/api/sessions/{session_id}/speech-preview", api_speech_preview, methods=["POST"]),
     Route("/api/sessions/{session_id}", api_delete_session, methods=["DELETE"]),
     Route("/api/sessions/{session_id}/files/{filepath:path}", api_session_file),

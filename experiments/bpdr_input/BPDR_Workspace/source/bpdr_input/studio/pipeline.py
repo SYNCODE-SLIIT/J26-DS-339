@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 import numpy as np
 import soundfile as sf
 
-from . import boundary, clean, confirmation, consumer, evidence as E, speech, synth, trim
+from . import boundary, clean, confirmation, consumer, evidence as E, octave, speech, synth, trim
 
 SCHEMA = "bpdr_studio_handoff/0.1"
 
@@ -136,6 +136,9 @@ def prepare(path, outdir, intent="unsure", with_pyin=True, clip_limit=0.02, min_
                                 for a, b in gaps[:5]] or ["Sing or hum louder, closer to the microphone, in a quieter place."])
         return result
 
+    trk_p, slips_s = octave.fix_octave_slips(trk_p)                # pitch line only; the audio is not touched
+    result["octave_slips_fixed_s"] = slips_s
+
     dur = len(x) / E.SR
     accepted = out / "prepared.wav"
     sf.write(accepted, prepared, E.SR, subtype="PCM_24")
@@ -149,7 +152,7 @@ def prepare(path, outdir, intent="unsure", with_pyin=True, clip_limit=0.02, min_
                "f0_hz": [None if not np.isfinite(f) else round(float(f), 3) for f in trk_p["f0"]],
                "confidence": np.round(trk_p["conf"], 3).tolist(), "voiced": trk_p["voiced"].astype(int).tolist(),
                "quality": q, "noise_profile_policy": result["noise_profile_policy"], "tuning_center_cents": q["tuning_center_cents"], "normalization_gain": q["normalization_gain"],
-               "phrase_selection": result.get("phrase_selection"),
+               "phrase_selection": result.get("phrase_selection"), "octave_slips_fixed_s": slips_s,
                "ownership_note": "Pitch evidence only. Notes, key, tempo and chords belong to the downstream components."}
     if with_boundary_hints:
         try:

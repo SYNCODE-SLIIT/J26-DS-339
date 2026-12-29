@@ -1,0 +1,55 @@
+{
+ "experiment_id": "component1_hum_test",
+ "declared": "2026-12-26 19:26",
+ "before": "his reader and the component were never run on these files; only the note times were used to choose the clips",
+ "data": "HumTrans official test part, singers M03 M04 M05; published corrected times; pitch = the pitch really hummed in the middle of each note, rounded; first 20 s",
+ "component": "tools/hand_over.py 1.1 as it is (hums only; singing is handed on unchanged), his analyze_vocal unchanged",
+ "MAIN": "clips whose published times follow the score at a steady speed (reader_labels.steady, written on 23 December, uses labels only): M04 and M05. The two singers count the same",
+ "PASS": "gain at least 5 points AND 95% range (recordings resampled inside each singer, 4000 times, seed 0) above 0 AND at least 3 helped for each harmed AND better than wrong places AND better than no loop, both ranges above 0, AND both singers up",
+ "also": [
+  "all 94 clips with published labels, M03 included",
+  "his reader with half the window"
+ ],
+ "disclose": [
+  "our note finder was scored once on these files on 23 December (another question)",
+  "two or three men, no claim about people in general",
+  "the singing test of the same component did not pass (+2.4, needed 5); both are reported together",
+  "practice hums gave +7.6"
+ ],
+ "rules": [
+  "refused recordings count as unchanged",
+  "a crash may be repaired only before a score is shown",
+  "no tuning after the result"
+ ],
+ "clips": 94,
+ "sha256": {
+  "tools/hand_over.py": "7d4b4318c1da0bab63764490cbd37760b53ffd3744ceb7bc3f8399282430b0ad",
+  "tools/voice_package.py": "7bcc9f12b4691a82f6c126ce4a3a5d3a34bb6856d64d0d810a314f5d4ff5fa04",
+  "tools/reader_ceiling.py": "c3fbf770c010dc6c670ed5225ce2b8f4d3da63487538257623c8837db7187959",
+  "tools/reader_transfer_lite.py": "27f07597192176b7f824e1dd77cd12c5070a29dcd5d5f26b5431254fc59c9d2e",
+  "src/bpdr_sts/hum_reader.py": "80035625ef0fb123322fec030faf889869b3afb27b0639d045f4567a1cca141b",
+  "src/bpdr_sts/voice_kind.py": "a7ea6c9e6a72272308e2a18a32afbbc622cef968beafe0d36f66a89c8958f89e",
+  "src/bpdr_sts/decomposition.py": "45f7c32f96ec5a60fc6a391d56952101efafbcac9907b7d0c64fc0ba4c147e87",
+  "src/bpdr_sts/preprocess.py": "53bd6f2eaf8c38ce18290234db6b8f8aec251c7094e9850eb5945aa4d57a2199",
+  "src/bpdr_sts/note_repair.py": "c8ec4b8120b7599ad67be879bf9c4e95b4f009da1a7437645eb55d33864d6e11",
+  "results/race/finder_1.pt": "e27ba419ce0f48e230ec7366d0219252ea78d822f13e882eb994f4f85105d636",
+  "results/race/finder_2.pt": "e1d5f3f5be13e46ec4576f464e94014e516d1fc84332cd4cc6afd45c14eeb9d1",
+  "results/race/finder_3.pt": "47ab4fbdd5831564a0dc10e21a46f6ad61a1eaf96ef2bcd4ff831f950768afe7",
+  "tools/final_song_test.py": "9df3c910b3f059e413b6a7acf72814557e036139799ff96aae25748ac14001fb",
+  "tools/final_hum_test.py": "86ddd999ba89e358ed7296ee921ccd9643b5962d239024b1aedfa2688d289644",
+  "tools/hum_hand_over.py": "a7634c6a52b05c4ab1a02cf06d93503a3400863bef0c4a9e7363c0003a071964",
+  "tools/reader_labels.py": "af2b37e8dc529915a9b2c658a1f3d5a9548410036d232f12c01c1ad30b283f87",
+  "src/bpdr_sts/reader_app.py": "0d0058a916b592249bc6ada87acf0564bec9c98135ee6d04b102f9a8f05e08db"
+ },
+ "next_part_sha256": {
+  "__init__.py": "8123d2c8d46cd09c75a1ac1935159e22a08d31cc20295b53cadce60b82c79ce8",
+  "annotations.py": "6bf5b1e6d0a3873930afea21aff139e28b7a54f5f671d4e3b47a841dcf81d3eb",
+  "audio.py": "2226a978ff13fced6c39b97f81d40766b42b8dd82239e52884bd8d96510e625a",
+  "energy.py": "11ef219d89e73dc8b83daffd36ef277cb8b152e4f367c29b47b05118245a8d4f",
+  "evaluation.py": "236d6ca2baf2075cacd2c72297034602440e7322de703d1451643ee971af769a",
+  "features.py": "652103ebd65be4cee9c443b0b0cb198f6d9bab655eb0c94324dedce081f38abe",
+  "pipeline.py": "4dfdf6765bf43e9539791f292c9825577936775a042b95b32be0f8d964e8e639",
+  "review.py": "2581019767efb640662f1c88c7ac60ebd685abc090a8c90959d375466266a5b9",
+  "targets.py": "605f7632eda578e20c1fa856bf4883262daa8d040028d4271a476ebb9b0f99aa"
+ }
+}

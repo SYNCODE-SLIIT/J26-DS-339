@@ -1,0 +1,40 @@
+{
+ "experiment_id": "hum_reader_official_notes_test",
+ "version": "1.0.0",
+ "declared": "2026-12-23, before any official test recording or test label was fetched",
+ "owner_yes": "23 December 2026: run now, note finding only",
+ "purpose": "One run of the frozen note finder on the official HumTrans TEST part. Nothing is chosen from it.",
+ "main": "F1, start within 50 ms and same semitone, the whole recording may move by octaves (rule of the published eval.py), average over all test recordings that have published corrected labels; compared with the published 67.3",
+ "why_these_files": "the paper does not say clearly which files its tables use; its text (440 of 769 kept, scored with the corrected labels) and its code point to the 440 with corrected labels. All 769 with the original labels are shown beside it and are not compared with 67.3.",
+ "success": "our 95% interval (songs resampled, 4000 times, seed 0) is above 67.3",
+ "also": [
+  "exact octave against 65.1, expected to be lower",
+  "today's rules on the same files",
+  "labels that follow the score",
+  "never heard singers M03 M04 M05, together and alone",
+  "M02 (used in older work)"
+ ],
+ "rules": [
+  "failed recordings count as zero for both methods",
+  "recordings whose number of label times differs from the score are listed and left out for both methods",
+  "no key, beat, chord or two-try result is worked out from these files",
+  "a crash may be repaired only before a score is shown, and is written here"
+ ],
+ "known_before": "practice recordings with this same program: 73.2 any octave (rules 63.6), 24.5 exact octave (21.8); these singers were in the training, the songs were not",
+ "limits": [
+  "25 songs, so wide intervals",
+  "the published system is compared by its printed number, not run by us on the same files",
+  "music students humming"
+ ],
+ "frozen_sha256": {
+  "models/hum_reader/app.pt": "7d46c110f4aeb7c249e94e153b42a0a293f0efdff9421c6e62fd054f7110b80f",
+  "src/bpdr_sts/hum_reader.py": "80035625ef0fb123322fec030faf889869b3afb27b0639d045f4567a1cca141b",
+  "src/bpdr_sts/reader_app.py": "0d0058a916b592249bc6ada87acf0564bec9c98135ee6d04b102f9a8f05e08db",
+  "src/bpdr_sts/hum_tune.py": "84be2e6a92f01e7f78b2c6712d13c27750c56a85d444be34846688aa086048df",
+  "src/bpdr_sts/note_repair.py": "c8ec4b8120b7599ad67be879bf9c4e95b4f009da1a7437645eb55d33864d6e11",
+  "src/bpdr_sts/decomposition.py": "45f7c32f96ec5a60fc6a391d56952101efafbcac9907b7d0c64fc0ba4c147e87",
+  "tools/published_score.py": "bb37bb22d863d3e6b346d495c0b80588aa8d444d7dd52902e0a6b62b3c51ad2d",
+  "tools/reader_labels.py": "af2b37e8dc529915a9b2c658a1f3d5a9548410036d232f12c01c1ad30b283f87",
+  "tools/official_notes_test.py": "506f1cae5d6fc88f0e37719eab06c459128236dfecbb4320852fd89a69add501"
+ }
+}

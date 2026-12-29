@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Sing it, hear it</title>
+<style>
+:root{color-scheme:light dark;--page:#f6f5f2;--ink:#1d1c1a;--soft:#66635d;--line:#d9d6cf;--card:#fff;--go:#b3322b;--go-ink:#fff;--yes:#1f6b45;--yes-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#171614;--ink:#f1efea;--soft:#a9a59c;--line:#3b3934;--card:#211f1c;--go:#c9443c;--yes:#2b8558}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:460px;text-align:center}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}p{margin:0 0 20px;color:var(--soft)}
+button{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:56px;padding:0 20px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #3b82d6;outline-offset:3px}
+.rec{width:168px;height:168px;border-radius:50%;border:0;background:var(--go);color:var(--go-ink);font-size:1.15rem;margin:16px auto 20px;display:block}
+.rec.on{box-shadow:0 0 0 calc(4px + var(--level,0)*26px) color-mix(in srgb,var(--go) 28%,transparent)}
+.yes{background:var(--yes);color:var(--yes-ink);border-color:var(--yes)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}
+.link{border:0;background:none;min-height:44px;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px;font-size:1rem;padding:0 10px}
+audio{width:100%;margin-top:8px}.step{font-variant-numeric:tabular-nums}
+.wait{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:28px 0}.wait i{display:block;height:100%;width:35%;background:var(--ink);border-radius:3px;animation:go 1.6s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(186%)}}
+@media (prefers-reduced-motion:reduce){.wait i{animation:none;width:100%;opacity:.4}}
+[aria-pressed=true]{outline:2px solid var(--ink)}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:8px;text-align:left}summary{cursor:pointer;color:var(--soft);font-size:1rem;min-height:44px;display:flex;align-items:center}
+details div{display:flex;gap:8px;flex-wrap:wrap}select{font:inherit;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;flex:1}details button{min-height:48px}
+@media (max-width:380px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main aria-live="polite">
+  <section id="start"><h1>Sing or hum a tune</h1><p>We add music to your voice. 10 to 20 seconds is best.</p>
+    <button class="rec" id="rec">Start</button><p id="time" class="step">Your recording stays on this computer.</p>
+    <button class="link" id="pick">Use a sound file instead</button><input type="file" id="file" accept="audio/*" hidden></section>
+  <section id="busy" hidden><h1>Making your music</h1><p>This can take up to a minute.</p><div class="wait"><i></i></div><p>While you wait, hear an example:</p><div class="pair"><button data-ex="fits">These fit</button><button data-ex="clashes">These do not fit</button></div></section>
+  <section id="talk" hidden><h1>That sounded like talking</h1><p>We need a tune to add music.</p><div class="pair"><button id="sang">I was singing</button><button id="redo1">Record again</button></div></section>
+  <section id="listen" hidden><h1>Do the voice and the music fit together?</h1><p id="which" class="step"></p><audio id="player" controls></audio>
+    <div class="pair"><button class="yes" id="good">Yes, they fit</button><button id="other">Try another</button></div>
+    <p id="hint" hidden>You have heard them all. If none fits, record again a little slower.</p>
+    <div id="maybe" hidden><p style="margin:18px 0 8px">Were you talking, not singing?</p><button id="talked">I was talking</button></div>
+    <button class="link" id="cmp">Compare with and without Safe Notes</button><br>
+    <button class="link" id="redo2">Record again</button>
+    <details><summary>What does "fit" mean? Hear an example</summary><div><button data-ex="fits">These fit</button><button data-ex="clashes">These do not fit</button></div></details>
+    <details><summary>Advanced: choose the key yourself</summary><div><select id="pc" aria-label="Key"></select><select id="mode" aria-label="Major or minor"><option value="major">major</option><option value="minor">minor</option></select><button id="own">Play</button></div></details></section>
+  <section id="two" hidden><h1>Which one fits your voice better?</h1><p>One of them leaves out notes that may be wrong. Listen to both.</p>
+    <div id="ab"><div class="pair"><button id="pa" aria-pressed="false">Play A</button><button id="pb" aria-pressed="false">Play B</button></div><audio id="duo" controls></audio>
+      <div class="pair"><button class="yes" id="ca" disabled>A fits better</button><button class="yes" id="cb" disabled>B fits better</button></div><button class="link" id="cs" disabled>I hear no difference</button></div>
+    <p id="told" hidden style="margin-top:20px"></p><button class="link" id="back">Back to my music</button></section>
+  <section id="done" hidden><h1>Great, we kept this one</h1><audio id="final" controls></audio><div class="pair"><button class="yes" id="redo3">Record another</button><button id="forget">Delete my recording</button></div></section>
+  <section id="oops" hidden><h1>Let's try again</h1><p id="why"></p><button id="redo4" class="yes">Record again</button></section>
+</main>
+<script>
+const $ = i => document.getElementById(i), P = ['start','busy','talk','listen','two','done','oops'], LONGEST = 20;
+const ex = new Audio(); document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { $('player').pause(); ex.src = `/fit/example/${b.dataset.ex}.wav`; ex.play().catch(() => {}); });
+let id = null, n = 0, at = 0, tries = [], rec = null, own = null;
+const show = s => { P.forEach(p => $(p).hidden = p !== s); for (const a of [$('player'), $('final'), $('duo'), ex]) a.pause(); const f = $(s).querySelector('h1'); f.tabIndex = -1; f.focus({preventScroll:true}); f.style.outline = 'none'; };
+const fail = m => { $('why').textContent = m; show('oops'); };
+const fresh = () => { id = null; tries = []; own = null; $('rec').textContent = 'Start'; $('rec').disabled = false; $('time').textContent = 'Your recording stays on this computer.'; show('start'); };
+function wav(x, sr) { const b = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0,'RIFF'); b.setUint32(4, 36 + x.length * 2, true); s(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true); b.setUint32(24,sr,true); b.setUint32(28,sr*2,true); b.setUint16(32,2,true); b.setUint16(34,16,true); s(36,'data'); b.setUint32(40, x.length*2, true); x.forEach((v, i) => b.setInt16(44 + i*2, Math.max(-1, Math.min(1, v)) * 32767, true)); return new Blob([b], {type:'audio/wav'}); }
+async function ask(url, body, method = 'POST') { const r = await fetch(url, {method, body, headers: typeof body === 'string' ? {'Content-Type':'application/json'} : {}}); const j = await r.json(); if (!r.ok) throw Error(j.error || 'Something went wrong. Please try again.'); return j; }
+async function send(url, body) { show('busy'); try { const j = await ask(url, body); id = j.id; if (j.state === 'talking') return show('talk'); if (j.state === 'again') return fail(j.message); n = j.versions; tries = []; $('pc').value = j.best.key_pc; $('mode').value = j.best.mode; $('hint').hidden = true; $('maybe').hidden = !j.maybe_talking; show('listen'); play(0); } catch (e) { fail(e.message); } }
+$('player').onplay = () => ex.pause();
+function play(v) { at = v; own = null; tries.push(v); $('which').textContent = `Version ${v + 1} of ${n}`; $('other').hidden = n < 2; $('player').src = `/api/${id}/version_${v}.wav`; $('player').play().catch(() => {}); if (new Set(tries).size === n && tries.length > n) $('hint').hidden = false; }
+async function stop() { if (!rec) return; const r = rec; rec = null; clearInterval(r.clock); r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); const sr = r.ctx.sampleRate; await r.ctx.close(); $('rec').classList.remove('on'); const x = new Float32Array(r.parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of r.parts) { x.set(p, o); o += p.length; } if (x.length < 2 * sr) return fail('That was very short. Please sing for at least two seconds.'); send('/api/record', wav(x, sr)); }
+$('rec').onclick = async () => { if (rec) return stop(); $('rec').disabled = true; try { const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}), ctx = new AudioContext(), node = ctx.createScriptProcessor(4096,1,1), parts = [], t0 = performance.now(); node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); $('rec').style.setProperty('--level', Math.min(1, Math.sqrt(d.reduce((a, v) => a + v*v, 0) / d.length) * 6)); }; ctx.createMediaStreamSource(stream).connect(node); node.connect(ctx.destination); rec = {stream, ctx, node, parts, clock: setInterval(() => { const s = (performance.now() - t0) / 1000; $('time').textContent = `Recording, ${Math.floor(s)} of ${LONGEST} seconds`; if (s >= LONGEST) stop(); }, 200)}; $('rec').classList.add('on'); $('rec').textContent = 'Stop'; $('rec').disabled = false; } catch (e) { $('rec').disabled = false; fail('We could not use the microphone. Please allow it in your browser, or use a sound file.'); } };
+$('pick').onclick = () => $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; show('busy'); try { const c = new AudioContext(), d = await c.decodeAudioData(await f.arrayBuffer()); await c.close(); const m = d.getChannelData(0).slice(0, LONGEST * d.sampleRate); for (let k = 1; k < d.numberOfChannels; k++) { const q = d.getChannelData(k); for (let i = 0; i < m.length; i++) m[i] += q[i]; } for (let i = 0; i < m.length; i++) m[i] /= d.numberOfChannels; send('/api/record', wav(m, d.sampleRate)); } catch { fail('We could not open this file. Please try another one.'); } };
+$('talked').onclick = async () => { $('player').pause(); ex.pause(); try { await ask(`/api/${id}/talking`); show('talk'); } catch (e) { fail(e.message); } };
+let heard = new Set();
+const side = s => { $('duo').src = `/api/${id}/two_${s}.wav`; $('duo').play().catch(() => {}); for (const q of 'ab') $('p' + q).setAttribute('aria-pressed', q === s); heard.add(s); if (heard.size === 2) for (const b of ['ca','cb','cs']) $(b).disabled = false; };
+const tell = async c => { try { const r = await ask(`/api/${id}/compared`, JSON.stringify({choice:c})), S = r.safe.toUpperCase(); $('told').textContent = `${S} was Safe Notes. It left out ${r.left_out} of ${r.notes} notes. ` + (r.choice === 'same' ? 'You heard no difference.' : r.choice === r.safe ? 'You chose Safe Notes.' : 'You chose the full music.'); $('told').hidden = false; for (const b of ['ca','cb','cs']) $(b).disabled = true; } catch (e) { fail(e.message); } };
+$('cmp').onclick = async () => { $('player').pause(); $('cmp').disabled = true; try { const j = await ask(`/api/${id}/compare`); heard = new Set(); $('duo').removeAttribute('src'); $('duo').load(); for (const b of ['ca','cb','cs']) $(b).disabled = true; for (const q of 'ab') $('p' + q).setAttribute('aria-pressed', false); $('ab').hidden = j.same; $('told').hidden = !j.same; $('told').textContent = j.same ? 'Nothing was left out for this recording, so both would sound the same. Try another recording.' : ''; show('two'); } catch (e) { fail(e.message); } $('cmp').disabled = false; };
+$('pa').onclick = () => side('a'); $('pb').onclick = () => side('b'); $('ca').onclick = () => tell('a'); $('cb').onclick = () => tell('b'); $('cs').onclick = () => tell('same'); $('back').onclick = () => show('listen');
+$('sang').onclick = () => send(`/api/${id}/singing`);
+$('other').onclick = () => play(own ? 0 : (at + 1) % n);
+$('good').onclick = async () => { const src = $('player').src; try { await ask(`/api/${id}/choose`, JSON.stringify(own ? {version:'own', tries, ...own} : {version:at, tries})); $('final').src = src; show('done'); } catch (e) { fail(e.message); } };
+$('own').onclick = async () => { const k = {key_pc:+$('pc').value, mode:$('mode').value}; try { await ask(`/api/${id}/key`, JSON.stringify(k)); own = k; $('which').textContent = 'Your own choice'; $('player').src = `/api/${id}/own.wav?${Date.now()}`; $('player').play().catch(() => {}); } catch (e) { fail(e.message); } };
+$('forget').onclick = async () => { try { await ask(`/api/${id}`, undefined, 'DELETE'); fresh(); $('time').textContent = 'Your recording was deleted.'; } catch (e) { fail(e.message); } };
+['redo1','redo2','redo3','redo4'].forEach(b => $(b).onclick = fresh);
+['C','C♯ / D♭','D','D♯ / E♭','E','F','F♯ / G♭','G','G♯ / A♭','A','A♯ / B♭','B'].forEach((t, i) => $('pc').add(new Option(t, i)));
+</script>
+</body>
+</html>

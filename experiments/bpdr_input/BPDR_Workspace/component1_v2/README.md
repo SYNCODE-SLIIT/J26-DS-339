@@ -1,4 +1,15 @@
-# Component 1, version 2.3 (vocal input)
+# Component 1, version 2.4 (vocal input)
+
+**New in 2.4 (28 December 2026):** where nobody sings, `accepted.wav` is truly silent (`component1/pauses.py`). In a quiet room the next part took the last bit of noise for very low notes, about five in a short recording. And a recording is no longer refused for "too few notes" when the next part can read it.
+
+| New people singing back short tunes, no words (order of notes, as sung) | Untouched | Plain volume gate | 2.3 | **2.4** |
+|---|---|---|---|---|
+| Final test: 197 recordings, 20 people (2.4 before the refusal fix) | 49.0 | 68.2 | 46.7 | 68.0 |
+| Last check: 99 recordings, new tunes, same 20 people (finished 2.4) | 51.1 | 70.0 | 47.4 | **72.7** |
+
+**Say together with it:** the final test did not pass as a whole, because 2.4 was not clearly better than a plain volume gate; the fix for refusals came after it, and the last check passed by a small margin (+2.7 [0.4, 5.2]). Silencing pauses is a known simple step, not our idea. **2.3 did not help these new people.** Booth recordings, five notes, no timing judged. Practice: singing 53.7 to 55.1, hums 53.5 to 54.6. `PAUSES = False` gives exactly 2.3.
+
+## Version 2.3
 
 **New in 2.3 (27 December 2026):** when the recording is recognised as humming, a small Transformer (`component1/engine/note_chooser.py`, 294,000 numbers, three copies averaged) looks at all notes together and decides which semitone was meant. The rest works as in 2.0. For singing nothing changed: there it did harm in our check (53.7 to 45.6 when used on everything), so it is not used.
 
@@ -6,6 +17,8 @@
 |---|---|---|---|---|---|
 | **117 unused hums, 6 people left out of the models** | 48.7 | 55.0 | 63.2 | **67.9** | +4.7 [2.7, 6.9], 136 helped, 25 harmed, 6 of 6 people better |
 | Practice only: 29 singers | 31.1 | 41.5 | 53.7 | 53.3 | -0.4 [-1.2, 0.0] |
+
+**Beside a noise (added by us, practice recordings, 28 December):** hums 53.5 clean, 49.4 vacuum cleaner, 49.1 clock (untouched 31.5 and 31.9). Singing 53.7 clean, 44.7 and 38.4: a quiet room matters there. A second pitch tool for noisy rooms was tried and did not pass, so it is off.
 
 **Limits of this test:** the six people were used all through development (left out of each model, but not new to the project); one data set of hums; the part that recognises humming learned from that same data set (92 of 117 found), so with other microphones it may switch on less often. The copy in this folder was then trained on all these hums, so it cannot be scored on them again. Choosing meant notes with a Transformer is known (BERT-APC): it is not our novelty.
 
@@ -24,6 +37,8 @@
 
 ## The page: singing, humming and reading in one place
 
+At most two questions about one recording; after that it goes on with what there is. If our own check fails, nothing is handed on and the page says so.
+
 `.\Run-Component1.ps1` opens http://127.0.0.1:8530 (`voice_page`, joined from the Tune Helper on 27 December 2026).
 
 | The person | What happens | What they can choose to hear | `accepted.wav` for the next part |
@@ -32,7 +47,10 @@
 | has a part with no clear tune | hums only that part, or all of it | the same choices | 2.0 on the joined take |
 | reads words | hums the tune once | their words sung on the hum (two ways), or only the hum | 2.0 on the hum. **The sung words do not have the same timing as the hum** |
 | reads and cannot hum | gets three made-up tunes, three more once | the ideas | 2.0 on the chosen idea |
-| uses a recording with no clear tune anyway | told so | the cleaned recording | the recording as it is |
+| uses a recording with no clear tune anyway | told so, and asked for a hum | the cleaned recording | **nothing** (since 28 December: the plain recording is never handed on) |
+| stops and starts again | asked "Did you start again here?" | the same choices | the first try made silent in place, same length and timing |
+| is still singing when the 20 seconds end | asked to record again, a bit shorter, or go on | the same choices | the take they choose |
+| says "Something is wrong" | *the tune:* hum one place or all again, or hear the other version (sung notes or meant notes, at most twice). *The sound:* choose another listening sound | the same choices | a new repaired file for the tune; the same repaired file for the sound |
 
 `recordings/<id>/voice_page_report.json`: `accepted_audio`, `listening_audio`, `same_timing`, `tune_found`, `tune_made_by_program`. A page that plays the voice should play `listening_audio`, and say so if `same_timing` is false.
 
@@ -42,7 +60,7 @@
 
 **Not ready for the public:** `voice_kind.json` and `voice_page/find.json` were trained on NUS-48E (research use only), HumTrans is CC BY-NC (no paid app), and Praat is GPL-3. New NUS-free versions were trained on open data on 27 December and did not pass their rule. `voice_page/better.py` still uses code in `../bpdr_sts/src`, so this folder does not run alone. The part finder missed its own targets (see `../tune_helper/README.md`); the page only suggests, and the person decides.
 
-Waiting time: 29 s for a 10 s recording on the project laptop (one try, very likely on battery at a third of its speed), so up to about a minute for 20 s.
+Waiting time (28 December, plugged in, nothing else running): 31 s for a 20 s recording. Earlier: 29 s for a 10 s recording on the project laptop (one try, very likely on battery at a third of its speed), so up to about a minute for 20 s.
 
 Tests: `python -m unittest discover -s tests -p "test_component1.py"`, and `python -m pytest tests/test_voice_page.py` with `TUNE_SOUNDS` (made by `tests/make_sounds.py`) and, for the browser, `TUNE_URL`.
 

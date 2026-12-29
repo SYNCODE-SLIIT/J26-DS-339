@@ -1,0 +1,44 @@
+{
+  "experiment_id": "bpdr_sts_phase2c_multiseed_architecture_comparison",
+  "version": "2.1.0",
+  "declared_utc": "2026-12-13T03:05:00Z",
+  "purpose": "Pre-registered 3-seed parameter-matched architecture comparison of entangled, bpdr_bigru, and bpdr_cnn_bigru on NUS-48E train/val paired_features_cache.json with NUS-48E test split (JTAN, VKOW, ZHIY) strictly sealed.",
+  "architectures": [
+    "entangled",
+    "bpdr_bigru",
+    "bpdr_cnn_bigru"
+  ],
+  "seeds": [339, 340, 341],
+  "data_cache": "bpdr_sts/results/phase2/paired_features_cache.json",
+  "splits_used": ["train", "val"],
+  "splits_sealed": ["test", "cross_dataset_test"],
+  "sealed_test_singers": ["JTAN", "VKOW", "ZHIY"],
+  "training": {
+    "epochs": 50,
+    "learning_rate": 0.002,
+    "weight_decay": 0.0001,
+    "grad_clip_norm": 1.0,
+    "pitch_loss_weight": 0.15,
+    "degree_ce_weight": 0.25,
+    "interval_var_weight": 0.30,
+    "contour_weight": 0.25,
+    "scale_weight": 0.10,
+    "cadence_weight": 0.08,
+    "ortho_weight": 0.05,
+    "max_param_diff_ratio": 0.15
+  },
+  "selection_criterion": "lowest_3seed_mean_val_loss_among_bpdr_architectures",
+  "validation_metrics": [
+    "val_loss",
+    "dur_mae",
+    "pitch_mae",
+    "interval_std",
+    "contour_spearman"
+  ],
+  "outputs": {
+    "results_dir": "bpdr_sts/results/phase2c",
+    "results_json": "bpdr_sts/results/phase2c/phase2c_multiseed_results.json",
+    "best_bpdr_checkpoint": "bpdr_sts/results/phase2c/bpdr_best_v2_1.pt",
+    "best_entangled_checkpoint": "bpdr_sts/results/phase2c/entangled_best_v2_1.pt"
+  }
+}

@@ -1,0 +1,312 @@
+% DRAFT. Not submitted. Compile with pdfLaTeX + BibTeX. Files needed: component1_paper.tex, refs.bib, fig_example.pdf, fig_gains.pdf
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\todo}[1]{\textbf{[#1]}}
+
+\begin{document}
+
+\title{Shaping Loudness at Note Changes for a Fixed Note Reader: A Controlled Study on Humming and Singing}
+
+\author{\IEEEauthorblockN{\todo{Author names}}
+\IEEEauthorblockA{\todo{Department, university, city, country}\\ \todo{e-mail}}}
+
+\maketitle
+
+\begin{abstract}
+Music systems that accept a sung or hummed melody are often built from separate parts, and the part that reads the notes may be fixed: its code and settings cannot be changed by the developer of the vocal input. We ask whether a small edit of the recording can make such a reader more accurate. We first study the errors of a fixed reader that uses probabilistic YIN with a long analysis window. On development data, the most common error is a correct pitch with a wrong start time (42\% of the notes), and even flattening the voice to the true pitch gives only a small gain. We then propose to lower the loudness for less than 100\,ms just before or just after selected note changes, guided by an internal note finder and by the output of the reader itself. Pitch, timing and length are not changed. We ran two tests whose rules were fixed before scoring. For humming (59 recordings, two unseen people), the note F1 rose from 45.2 to 54.8 and the test was passed. For singing (103 recordings, 19 trained singers), it rose only from 28.5 to 30.9, and the test was not passed. Controls show clear limits. On development hums, softening every note start without asking the reader works as well as our loop, and on the humming test the same reader with half the window reaches 58.9 without any edit. A study with four window lengths and a second, neural reader shows when the method works: on development data it gains 7 to 12 points for the two long windows and at most 1.3 points for the short windows and the neural reader. The method is therefore an adapter for long-window readers that cannot be changed, not a general improvement of the recording.
+\end{abstract}
+
+\begin{IEEEkeywords}
+singing transcription, humming, note onset, input adaptation, black-box model, pYIN
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+A person who cannot write music can still sing or hum a melody. A system that adds harmony to this melody must first turn the voice into notes. Errors made here are passed on to the key, the beat and the chords.
+
+Such systems are often built from parts made by different people. The developer of the vocal input may then have to work with a note reader that cannot be retrained or reconfigured. This paper studies that situation. The vocal input may hand over only one sound file, with the same length and timing as the recording. The reader is a fixed component from another part of our project.
+
+The usual way to help a reader is to change the reader. Where this is possible, it should be done, and our results support this advice. When it is not possible, the only thing left to change is the sound. We ask:
+
+\begin{enumerate}
+\item What errors does a fixed long-window reader make on real voices?
+\item Can a small change of loudness at note changes repair them?
+\item Does the reader need to be asked during the repair, and does the result hold on people who were not used in development?
+\end{enumerate}
+
+Our contributions are as follows.
+\begin{itemize}
+\item An error analysis, which shows that note start time and not pitch is the main problem of this reader.
+\item A method that shapes the loudness at note changes. It uses only the output of the reader, not its gradients or its code.
+\item A study with five readers, which shows that the method repairs the time blur of long windows and hardly helps other readers.
+\item Two tests with rules that were fixed before scoring, one passed and one not passed, and a set of controls that show where the method helps and where a simpler choice is as good or better.
+\end{itemize}
+
+This work grew out of an earlier study in our project, in which we tried to repair the pitch and the note boundaries of a voice with a trained model. That model showed no advantage over simpler training. The separation of boundary errors from pitch errors, however, led to the question studied here.
+
+\section{Related Work}
+
+\textbf{Singing transcription.} Probabilistic YIN (pYIN) \cite{mauch2014pyin} is a widely used pitch tracker for one voice. Tony \cite{mauch2015tony} builds an interactive note transcription tool on top of it. Molina et al. \cite{molina2014evaluation} describe an evaluation framework that separates types of note errors. Recent neural systems such as ROSVOT \cite{li2024rosvot} learn note boundaries from data. For humming, Gupta et al. \cite{gupta2024dynamic} combine a neural network with dynamic programming and publish corrected note times for the HumTrans data \cite{liu2023humtrans}. That a long pitch window delays the pitch after a note start is known; Brossier et al. \cite{brossier2004fast} handle it inside the reader, by looking at several frames after each onset. All of these improve the reader. We keep the reader fixed.
+
+\textbf{Changing the voice.} Pitch correction systems move the pitch of a voice towards a target \cite{wager2018smooth,kim2025bertapc}. Their aim is a better sounding performance. We do not change the pitch, and our aim is a better reading of the notes that were sung.
+
+\textbf{Changing the input for a fixed model.} The general idea of our method is known. Unadversarial examples \cite{salman2021unadversarial} are inputs designed so that a vision model recognises them more reliably. Visual prompts \cite{bahng2022prompts} and black-box reprogramming \cite{tsai2020bar,oh2023blackvip} change the input of a frozen model, the latter two without access to its gradients. In music, reprogramming has been used for instrument classification \cite{chen2022reprogrammed}. In speech, enhancement has been trained to help a black-box recogniser \cite{sawata2022blackbox}, a network has been trained to choose between the enhanced and the original signal \cite{sato2022switching}, and black-box search has been used to attack recognisers \cite{alzantot2018hear}. In our search we did not find earlier work that shapes the loudness around note changes to correct the note start times of a fixed melody reader. A wider literature search is still needed.
+
+\section{The Fixed Reader and Its Errors}
+
+\subsection{The reader}
+The reader works at 22\,050\,Hz. It runs the pYIN implementation of librosa \cite{mcfee2015librosa} with a window of 4096 samples (186\,ms) and a hop of 256 samples (12\,ms). Each voiced frame is rounded to the nearest semitone (A4\,=\,440\,Hz). A run of equal semitones becomes one note, and notes shorter than 60\,ms are removed. We use it as a function from sound to a list of notes, and never change it.
+
+\subsection{What it gets wrong}
+We compared its output with the 1\,140 human-labelled notes in the first 20\,s of the Vocadito recordings \cite{bittner2021vocadito}, using one of the two human label lists. Table~\ref{tab:errors} shows the result. The largest group of errors, 42\% of all notes, has the right pitch but a start that is more than 50\,ms too early or too late. A wrong semitone is much less common (10\%).
+
+\begin{table}[t]
+\caption{What the Fixed Reader Does With Labelled Notes (Development Data)}
+\label{tab:errors}
+\centering
+\begin{tabular}{lr}
+\toprule
+Outcome & Notes (\%)\\
+\midrule
+Right start and right pitch & 39\\
+Right pitch, start too early & 23\\
+Right pitch, start too late & 19\\
+Wrong semitone & 10\\
+Not read & 5\\
+Repeated note not split & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A ceiling experiment agrees with this. We replaced the pitch of each voice by the true pitch of its labelled notes. The gain in F1 was only $+2.6$ points, with a 95\% interval of $[-0.6, 5.6]$. Even a perfect pitch repair would hardly help this reader. We had decided beforehand to give up pitch repair if this gain was below 5 points, and did so.
+
+\subsection{Why loudness can move a note start}
+A window of 186\,ms that is centred on a note change contains both notes. Which of the two pitches is found depends on how much energy each side contributes. If the end of the old note is made softer, the new note wins earlier. If the start of the new note is made softer, the old note wins for longer. On clean test tones, lowering the loudness on one side of the change for 60 to 90\,ms moved the detected start by about 25 to 60\,ms. This is the size of error that we want to correct.
+
+\section{Method}
+
+\subsection{Internal note finder}
+We need to know where notes change. A small network reads 48 mel bands and five pitch features every 10\,ms and gives, every 20\,ms, the probability of a note start and of a sounding note. It has three convolution layers and one bidirectional GRU (221\,378 parameters). We average three copies trained with different random seeds. They were trained on HumTrans training songs and further trained on 21 Vocadito recordings by 14 singers. The pitch line comes from Praat through Parselmouth \cite{jadoul2018parselmouth}. The notes of this finder are used only inside the method and are never handed over.
+
+\subsection{Loudness shaping}
+Let $s_i$ be the internal start of note $i$ and $k_i\in[-1,1]$ a control value. If $k_i<0$, the $90$\,ms before $s_i$ are lowered by $18|k_i|$\,dB. If $k_i>0$, the $70$\,ms after $s_i$ are lowered by $12|k_i|$\,dB. The edges of each edit are ramps of 20\,ms, and where two edits overlap the stronger one is used. Nothing else in the recording is changed.
+
+\subsection{Asking the reader}
+Let $e_i$ be the difference between the start given by the reader and $s_i$, for the nearest note of the reader within 250\,ms and 0.8 semitones. A positive $e_i$ means that the reader is late. Starting from $k_i=0$, each round updates
+\begin{equation}
+k_i \leftarrow \operatorname{clip}\!\left(k_i-0.7\,\frac{e_i}{60\,\mathrm{ms}},\,-1,\,1\right)\quad\text{if } |e_i|>15\,\mathrm{ms},
+\end{equation}
+applies the edits to the original recording, and runs the reader again. We use two rounds and keep the best $k_i$ for each note. An edit is removed if it does not bring the start at least 10\,ms closer, or if it makes the start worse in the final reading. If the edited recording does not agree better with the internal notes than the original, the original is handed over. Fig.~\ref{fig:example} shows an example.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_example}
+\caption{Part of one development recording by a singer that the note finder was not trained on. Top: sung pitch and the note starts of the reader before and after shaping. Bottom: the change of loudness. Pitch and timing of the voice are not changed.}
+\label{fig:example}
+\end{figure}
+
+\section{Experiments}
+
+\subsection{Data}
+\textbf{Development.} We used the first 20\,s of the 40 Vocadito recordings (29 singers, two human label lists) and 51 HumTrans hums from songs that were not used for training. The finder was trained on 14 of the Vocadito singers and on the people who made these 51 hums. We therefore also report the 15 recordings by singers it was not trained on.
+
+\textbf{Singing test.} The test used 103 recordings of three songs from VocalSet \cite{wilkins2018vocalset}, by 19 trained singers in straight and vibrato style. The note times come from Annotated-VocalSet \cite{faghih2022annotated}, which offers four definitions of a note start. We chose the middle of the slide between two notes as the main definition before scoring, and report the other three as well.
+
+\textbf{Humming test.} The test used recordings from the official HumTrans test part \cite{liu2023humtrans} with published corrected times \cite{gupta2024dynamic}. The main set has 59 recordings by two men (M04: 50, M05: 9) whose published times follow the score at a steady speed. This choice used the labels only. We also report all 94 recordings with published times, which include six by a third man (M03).
+
+\subsection{Score}
+A note is correct if its start is within 50\,ms of a labelled start and its rounded semitone is the same. Notes are matched one to one, and we report F1 from 0 to 100. This pitch rule compares whole semitones and differs from the common tolerance of 50 cents, so the scores should not be compared directly with other papers. For hums, the reference pitch is the pitch that was really hummed in the middle of each labelled note, measured with our own pitch line and rounded. The score therefore says how well the performance is read, not whether the person hummed the intended melody. The mean is taken over people, so each person counts the same, unless we say otherwise. We also count the notes that become correct (helped) and the notes that stop being correct (harmed).
+
+\subsection{Controls}
+\begin{itemize}
+\item \textbf{Single pass:} the reader is asked once to choose the side of each edit, and each edit has half strength. There is no second reading.
+\item \textbf{Shuffled edits:} the final values $k_i$ are randomly exchanged between the note changes of the same recording. The places are still note changes, but the side and strength no longer fit.
+\item \textbf{Blind before} and \textbf{blind after:} every note change gets an edit of half strength on the same side, without asking the reader. These were run on development hums only.
+\item \textbf{Half window:} the same reader with a window of 2048 samples, on the untouched recording. This is not possible in our setting, but it shows what a change of the reader would give.
+\end{itemize}
+
+\subsection{Fixed rules}
+Before each test we wrote down the data, the main score and the pass rule, and stored hashes of the code. This was done locally and not in a public registry. Both tests required a gain of at least 5 points, a 95\% interval above zero, at least three helped notes for each harmed note, and a better result than shuffled edits. The humming test also required a better result than the single pass and a gain for both people. Each test was scored once, and nothing was tuned afterwards. Intervals come from 4\,000 bootstrap samples, taken over singers for the singing test and over recordings within each person for the humming test.
+
+The singing test was done first. Because it was not passed, we changed the method so that recordings classified as singing were left untouched, and then declared the humming test. The classifier is a small logistic model trained on NUS-48E \cite{duan2013nus} and HumTrans training songs. The finder had been scored once on the humming test files before, for a different question.
+
+\section{Results}
+
+\subsection{Development data}
+Table~\ref{tab:dev} shows the results on development data. On Vocadito, a first version with four rounds improved the score for all 29 singers. All controls gained less. With two rounds the method kept 97\% of this gain on one recording for each singer, and we used two rounds from then on. On the 15 recordings by singers unknown to the finder, the two-round version raised the score from 32.0 to 41.7.
+
+On hums the picture is different. Softening the first 70\,ms after every note change, without asking the reader, gave $+8.0$ points, and our method gave $+7.6$. The difference is $-0.4$ $[-1.9, 1.1]$. The blind edit harmed 20 notes and our method harmed 6. So on hums, asking the reader mainly reduces harm. We found this after the humming test and did not run the blind edit on either test set.
+
+\begin{table}[t]
+\caption{Development Data. Change in F1 Over the Untouched Recording}
+\label{tab:dev}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrlr}
+\toprule
+ & Change & 95\% interval & Helped/harmed\\
+\midrule
+\multicolumn{4}{l}{\textit{Vocadito, 40 recordings, untouched 31.5 (four rounds)}}\\
+Shaping & $+10.8$ & $[8.7, 13.0]$ & 519/73\\
+Single pass & $+5.1$ & $[3.7, 6.5]$ & 309/106\\
+Shuffled edits & $+3.1$ & $[1.7, 4.7]$ & 220/114\\
+Evened loudness & $+2.6$ & $[1.4, 3.7]$ & 263/156\\
+\midrule
+\multicolumn{4}{l}{\textit{Hums, 51 recordings, untouched 46.8 (two rounds)}}\\
+Shaping & $+7.6$ & $[5.7, 9.9]$ & 123/6\\
+Single pass & $+5.8$ & $[4.0, 7.7]$ & 98/12\\
+Blind after & $+8.0$ & $[5.8, 10.4]$ & 128/20\\
+Blind before & $-0.9$ & $[-1.9, 0.1]$ & 15/28\\
+\bottomrule
+\multicolumn{4}{p{.95\columnwidth}}{\footnotesize Mean over singers for Vocadito and over recordings for hums. ``Evened loudness'' is a simple automatic gain control.}
+\end{tabular}
+\end{table}
+
+\subsection{Singing test: not passed}
+Table~\ref{tab:sing} shows the singing test. With the main definition of a note start, the score rose from 28.5 to 30.9. The gain of $+2.4$ $[1.2, 3.6]$ is above zero but below the required 5 points, so the test was not passed. The other conditions held: 155 notes were helped and 38 harmed, and the method was better than shuffled edits by 2.1 $[1.0, 3.2]$. The gain depends on the definition of a note start. For two of the four definitions the interval reaches or includes zero. The reader with half the window did not do better on these recordings either (28.2).
+
+\begin{table}[t]
+\caption{Singing Test (103 Recordings, 19 Trained Singers)}
+\label{tab:sing}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrlr}
+\toprule
+ & F1 & Change & 95\% interval & Helped/harmed\\
+\midrule
+\multicolumn{5}{l}{\textit{Main definition of a note start}}\\
+Untouched & 28.5 & & & \\
+Shaping & 30.9 & $+2.4$ & $[1.2, 3.6]$ & 155/38\\
+Single pass & 29.6 & $+1.1$ & $[0.3, 2.0]$ & 108/52\\
+Shuffled edits & 28.8 & $+0.3$ & $[-0.1, 0.7]$ & 54/41\\
+Half window & 28.2 & $-0.3$ & $[-1.8, 1.2]$ & 451/223\\
+\midrule
+\multicolumn{5}{l}{\textit{Shaping with the other three definitions}}\\
+Definition 1 & 29.1 & $+1.0$ & $[-0.5, 2.7]$ & 150/87\\
+Definition 2 & 21.2 & $+3.1$ & $[2.0, 4.3]$ & 162/39\\
+Definition 3 & 27.1 & $+1.2$ & $[0.0, 2.6]$ & 136/68\\
+\bottomrule
+\multicolumn{5}{p{.95\columnwidth}}{\footnotesize Untouched scores for definitions 1 to 3: 28.1, 18.1 and 25.9. The numbers are those of the annotation files; the main definition is number 4.}
+\end{tabular}
+\end{table}
+
+\subsection{Humming test: passed}
+Table~\ref{tab:hum} shows the humming test. On the main set the score rose from 45.2 to 54.8, a gain of $+9.6$ $[6.8, 12.1]$, and all conditions were met. The method was better than shuffled edits by 5.6 $[3.3, 7.8]$ and better than the single pass by 1.6 $[0.6, 2.7]$. The gain was $+5.5$ for M04 and $+13.7$ for M05, who has only nine recordings. If each recording counts the same, the score rises from 44.2 to 50.9.
+
+The classifier took 26 of the 59 recordings (45 of all 94) for singing, and these were left untouched. They count as no change in the table. On all 94 recordings the gain was $+5.3$ $[4.1, 6.6]$.
+
+The reader with half the window reached 58.9 on the untouched main set, which is 4.1 points more than our method $[0.0, 8.5]$. Fig.~\ref{fig:gains} compares both tests.
+
+\begin{table}[t]
+\caption{Humming Test (Two People in the Main Set, Three in All)}
+\label{tab:hum}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrlr}
+\toprule
+ & F1 & Change & 95\% interval & Helped/harmed\\
+\midrule
+\multicolumn{5}{l}{\textit{Main set, 59 recordings, 1\,494 notes}}\\
+Untouched & 45.2 & & & \\
+Shaping & 54.8 & $+9.6$ & $[6.8, 12.1]$ & 140/11\\
+Single pass & 53.2 & $+8.0$ & $[5.4, 10.5]$ & 91/13\\
+Shuffled edits & 49.1 & $+4.0$ & $[0.8, 7.3]$ & 85/28\\
+Half window & 58.9 & $+13.7$ & $[10.1, 17.8]$ & 467/106\\
+\midrule
+\multicolumn{5}{l}{\textit{All 94 recordings, 2\,318 notes}}\\
+Untouched & 32.7 & & & \\
+Shaping & 38.0 & $+5.3$ & $[4.1, 6.6]$ & 193/12\\
+Single pass & 36.2 & $+3.5$ & $[2.3, 4.8]$ & 117/19\\
+Shuffled edits & 35.0 & $+2.3$ & $[1.2, 3.6]$ & 117/35\\
+Half window & 41.7 & $+9.1$ & $[7.0, 11.3]$ & 672/149\\
+\bottomrule
+\multicolumn{5}{p{.95\columnwidth}}{\footnotesize Each person counts the same. The intervals describe other recordings by the same people, not other people. M03 scored 0.0 before and after shaping.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_gains}
+\caption{Change in F1 over the untouched recording in the two tests, with 95\% intervals. The dashed line is the gain that was required of our method. Half window is a change of the reader, not of the sound.}
+\label{fig:gains}
+\end{figure}
+
+\subsection{Which readers can it help, and why?}
+Section~III suggests that the method repairs the time blur of a long window. If this is true, the gain should be large for long windows and small for short ones. The gains at 4096, and a gain of 0.5 points at 2048 on hums, were already known to us. The other readers were new. Before running them we wrote down this rule: the gain at 4096 samples, and the gain at 8192, must each be larger than the gain at 2048, for hums and for singing. We used development recordings, the same internal notes and the unchanged method, but let it ask the same reader with four different windows. As a fifth reader we used Basic Pitch \cite{bittner2022basicpitch}, a public neural model, with its default settings. When two of its notes overlapped, only the louder one was kept.
+
+Table~\ref{tab:window} shows that the rule was met. The gain at 4096 was larger than at 2048 by 9.9 $[4.7, 16.8]$ points on hums and 9.7 $[7.4, 11.9]$ on singing. For 8192 the differences were 11.0 $[8.7, 13.7]$ and 6.0 $[4.0, 8.1]$. The two short windows and Basic Pitch gained at most 1.3 points. With the longest window the score stayed the lowest of all readers, also after shaping.
+
+We then repeated the study once with the frozen version. For humming we used 30 HumTrans hums that had not been used for this method. The gain for the fixed reader was $+8.3$ $[6.0, 10.6]$ (81 notes helped, 1 harmed), which is larger than the gain at 2048 by 8.2 $[5.8, 10.4]$ points. The finder had been trained on these hums. For singing, only six parts had never been scored, the seconds 20 to 40 of recordings whose first 20\,s belong to the development data. Their score rose from 29.9 to 36.5, $+6.6$ $[2.5, 11.0]$. On eleven further parts, which had been scored before with an earlier version, it rose from 29.2 to 41.1. None of this replaces a test on new people.
+
+The shaped sound does not carry over to another reader. Singing shaped for the 4096 window did not change the score of the 2048 window ($46.5$ to $46.3$, $-0.2$ $[-1.1, 0.8]$), and sound shaped for Basic Pitch changed the score of our fixed reader by at most 0.3 points.
+
+The edit lengths had been designed with the 4096 window, which could explain the small gains elsewhere. As a control, with the rule written first, we scaled both lengths with the window, a quarter of the original at 1024, half at 2048 and double at 8192. The short windows still gained little: $+0.1$ and $+0.4$ points on hums, $+0.3$ and $+1.2$ on singing. At 8192 the gain rose from 11.5 to 18.3 $[13.9, 23.7]$ on hums and from 7.3 to 11.7 $[9.1, 14.5]$ on singing. So the unscaled edits were too short for the longest window, and the small gains of the short windows are not caused by the edit length. Short windows also start 28 to 30\% of the notes too early or too late, and the method leaves nearly all of these errors, so blur is not the only cause of wrong starts.
+
+We also tried to choose the edit length automatically, by playing synthetic tunes with known note times to a reader. This did not pass our rule: the chosen lengths were not better than the fixed ones. The same run gave the gain of the unchanged method for two other pitch programs with a long window, followed by the same note grouping. With YIN (4096 samples) it was $+3.0$ $[1.7, 4.4]$ on hums and $+9.4$ $[7.0, 11.8]$ on singing. With Praat (pitch floor 16\,Hz) it was $+1.9$ $[0.8, 2.8]$ and $+3.2$ $[2.0, 4.4]$. With a short Praat window (75\,Hz) it was $+0.2$ on both. So the effect is not limited to one pitch program. The share of notes that were wrongly split or joined hardly changed: the method corrects start times, not segmentation.
+
+The last column of Table~\ref{tab:window} can be computed without labels. It is the share of internal notes that the reader starts 30 to 250\,ms too early or too late on the untouched recording. It is above 50\% for the two readers with a large gain and below 45\% for the others. This may help to decide beforehand whether the method is worth using. Five readers, four of them variants of one program, are too few to test this, and the same internal notes also steer the edits.
+
+\begin{table}[t]
+\caption{Gain for Different Readers (Development Data)}
+\label{tab:window}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrlr}
+\toprule
+Reader & Untouched & Change & 95\% interval & Starts off (\%)\\
+\midrule
+\multicolumn{5}{l}{\textit{Hums, 51 recordings, 6 people}}\\
+Window 1024 & 51.2 & $0.0$ & $[-0.2, 0.2]$ & 27\\
+Window 2048 & 51.5 & $+0.5$ & $[0.1, 1.1]$ & 43\\
+Window 4096 & 46.8 & $+10.4$ & $[5.4, 17.2]$ & 51\\
+Window 8192 & 30.0 & $+11.5$ & $[9.1, 14.1]$ & 59\\
+Basic Pitch & 59.5 & $+0.7$ & $[0.2, 1.3]$ & 24\\
+\midrule
+\multicolumn{5}{l}{\textit{Vocadito, 29 recordings, 29 singers}}\\
+Window 1024 & 44.0 & $+0.2$ & $[0.0, 0.4]$ & 43\\
+Window 2048 & 46.5 & $+1.3$ & $[0.6, 2.0]$ & 44\\
+Window 4096 & 31.5 & $+10.9$ & $[8.6, 13.2]$ & 61\\
+Window 8192 & 18.5 & $+7.3$ & $[5.5, 9.2]$ & 61\\
+Basic Pitch & 48.6 & $+0.6$ & $[0.1, 1.2]$ & 36\\
+\bottomrule
+\multicolumn{5}{p{.95\columnwidth}}{\footnotesize Untouched is the mean over recordings. Change is the mean over people, so it differs from Table~\ref{tab:dev}. Intervals are taken over people.}
+\end{tabular}
+\end{table}
+
+\subsection{What limits the result?}
+We replaced the internal notes by the labelled notes, again on development data. On hums the score rose from 54.4 with our notes to 55.2 with true notes. For the 15 recordings by singers unknown to the finder it rose from 41.7 to 43.5. Better training of the finder would therefore add little. The limit is how far this reader can be steered with small changes of loudness. A longer search over the edits gained about 3 more points on average ($+3.1$ $[1.8, 4.5]$), but it helped only 2.7 notes for each harmed note. Our rule asked for three, so we did not adopt it.
+
+\section{Discussion}
+
+\textbf{When to use it.} If the window of the reader can be changed, change it. On hums this gave a larger gain than our method and needs no extra processing. If the reader cannot be changed, shaping the loudness is a small edit that leaves pitch and timing alone, helps many more notes than it harms, and needs only the output of the reader.
+
+\textbf{What the controls say.} Even shuffled edits improved the hums by 4.0 points. They are still placed at note changes, so part of the gain comes from softening at note changes in general. On hums the reader seems to make mostly one kind of error, and an edit on the same side everywhere is then enough. In the singing recordings used for development, starts were wrong in both directions, and asking the reader mattered more. That advantage did not carry over to a large gain on trained singers.
+
+\textbf{Why trained singers gained less.} We looked at this only after the test, so these are possible reasons and not results. Vibrato can cross semitone borders, and the reader gave about 48 notes for every 23 labelled notes. The internal finder was also much weaker there, with an F1 of 44 against 68 on Vocadito. Finally, the four definitions of a note start agree with each other for only 72 to 80\% of the notes.
+
+\textbf{Limits.}
+\begin{itemize}
+\item The humming test has two people in the main set, both men. It says nothing about hummers in general.
+\item The two fixed tests used one reader. The study with other readers did not include new people, and four of its five readers are variants of one program.
+\item No listening test has been done. We do not know whether people hear the edits or are disturbed by them.
+\item The reference pitch of the hums comes from our own pitch line, and the labels of the singing test are partly automatic.
+\item The method runs the reader four or five times for each recording.
+\item About half of the notes are still read wrongly after shaping. The effect on key, beat and chords was not measured.
+\end{itemize}
+
+\section{Conclusion}
+We studied how to help a note reader that cannot be changed. For a long-window reader the main error is the start time of a note, and a short change of loudness at note changes can correct part of it. The method passed a fixed test on hums by two unseen people and did not pass a fixed test on trained singers. Simple controls explain much of the gain on hums, and a shorter window is better where the reader may be changed. The gain comes from repairing the time blur of long windows, and readers without this blur hardly profit. Next steps are a test on new people with more kinds of reader, more people who are not trained singers, and a listening test.
+
+\section*{Data and Code}
+Vocadito, VocalSet, Annotated-VocalSet and HumTrans are available from their authors under their own licences. \todo{State where the code and the saved test rules will be published.}
+
+\section*{Acknowledgment}
+\todo{Supervisor, project members and funding. Add a statement on the use of AI tools as required by the venue and the university.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

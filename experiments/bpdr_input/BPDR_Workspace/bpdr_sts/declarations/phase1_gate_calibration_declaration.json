@@ -1,0 +1,19 @@
+{
+  "experiment_id": "bpdr_sts_phase1_gate_calibration",
+  "version": "0.1.0",
+  "declared_utc": "2026-12-12T07:20:00Z",
+  "purpose": "Calibrate speech_plateau_threshold under independent Parselmouth F0 tracking across all 40 Vocadito singing tracks (29 singers) vs. speech examples.",
+  "inputs": {
+    "vocadito_audio_dir": "datasets/vocadito/Audio",
+    "vocadito_metadata": "datasets/vocadito/vocadito_metadata.csv",
+    "clean_hum_example": "results/studio/examples/clean_hum.wav",
+    "speech_examples": [
+      "results/studio/examples/speech.wav",
+      "results/studio/examples/speech_noise.wav"
+    ]
+  },
+  "objective": {
+    "speech_detection_rate_target": 1.0,
+    "max_vocadito_false_musicalization_rate": 0.05
+  }
+}

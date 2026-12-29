@@ -131,7 +131,7 @@ class WebServiceContractTests(unittest.TestCase):
         r_hf = self.client.get(f"/api/sessions/{sid}/handoff")
         self.assertEqual(r_hf.status_code, 200)
         hf = r_hf.json()
-        self.assertEqual(hf["schema"], "bpdr_studio_handoff/0.3")
+        self.assertEqual(hf["schema"], "bpdr_studio_handoff/0.4")
         self.assertIsNotNone(hf["accepted_audio"])
         # The API shows workspace-relative paths only (no machine folder names reach the browser).
         self.assertFalse(Path(hf["accepted_audio"]).is_absolute())

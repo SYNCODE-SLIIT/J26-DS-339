@@ -1,0 +1,46 @@
+{
+  "experiment_id": "bpdr_sts_note_repair_m02",
+  "version": "1.0.0",
+  "declared_utc": "2026-12-22T06:25:42Z",
+  "purpose": "One development evaluation of note repair on HumTrans singer M02 (never used to design note repair; used in earlier November work, so not a sealed test). HumTrans M03-M05, VALID and TEST stay untouched.",
+  "code_sha256": {
+    "note_repair.py": "ade836f223f54517132fe0a574711fa93df1788ff735120a23a4e7e1c1877172",
+    "note_repair_eval.py": "6443b2ddd28a731b583c5de69842b7bfd57b7a740482e5c2d3ce639aeba1419c"
+  },
+  "methods": [
+    "unchanged",
+    "current_pipeline",
+    "snap",
+    "context",
+    "context_known_key"
+  ],
+  "scenarios": "as_recorded is real; mild, bad, awful and half_read are simulated by degrading the real pitch contour",
+  "primary_metric": "share of notes within 50 cents of the intended note after removing one constant offset per clip",
+  "safety_metric": "share of originally right notes that became wrong",
+  "decision_rule": "Use context only if it beats both unchanged and snap on as_recorded and mild; otherwise use snap or leave unchanged.",
+  "limits": [
+    "one singer",
+    "humming, not lyrics",
+    "reference alignment uses pitch, so very wrong notes may be under-counted",
+    "contour level, not synthesised audio"
+  ],
+  "amendment_1": {
+    "utc": "2026-12-22T06:32:17Z",
+    "reason": "After the first M02 run, the audio check on Vocadito showed too many good notes were moved. The shift now uses the probability-weighted average pitch. Chosen on F01-F05, M01 and Vocadito, not on M02. The M02 run below is therefore a second look at M02.",
+    "code_sha256": {
+      "note_repair.py": "e40f9ca5fe8d40b759258dfdaf240b272d20c2e04346edff90b69866b46c302c",
+      "note_repair_eval.py": "bdc393f204e37fc19edf20122dd68b7fd165e2150096e9373b064e4dce77cd33"
+    },
+    "first_run": "results/note_repair/eval_results_v1_hard_shift.json"
+  },
+  "amendment_2": {
+    "utc": "2026-12-22T06:53:39Z",
+    "reason": "Intervals and per-person values added after the results were known. Method, settings and point values unchanged.",
+    "code_sha256": {
+      "note_repair.py": "e40f9ca5fe8d40b759258dfdaf240b272d20c2e04346edff90b69866b46c302c",
+      "note_repair_intervals.py": "e3cd12318e386fc2ba7dc228ea3009bf7990c88d45a9912d5baf1802a9877c11"
+    },
+    "same_method_as_amendment_1": true,
+    "output": "results/note_repair/intervals.json"
+  }
+}
