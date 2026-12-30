@@ -32,6 +32,15 @@
 | 29 Dec 2026 | The laptop microphone is used on 15 January (a headset was advised, because three takes that day had only 3 to 8 dB of voice above noise) | Owner |
 | 29 Dec 2026 | Backup if the live recording fails: a good hum of the owner, recorded before, loaded with "Use a sound file instead" | Owner |
 | 29 Dec 2026 | Work is committed on this laptop only, not pushed, without a co-author line | Owner |
+| 29 Dec 2026 | The newest result is not good enough in two ways: wrong or missing tune, and the voice sounds unnatural. Both are worked on, the tune first | Owner |
+| 29 Dec 2026 | The page also plays what the next step hears, before and after our repair; for listening only, the sent file stays the same | Owner |
+| 29 Dec 2026 | The owner hums nothing special ("just la la la"). So the main version stays close to what was sung; a second version, picked by ear, may move notes further. It is never called "right" or "wrong" | Claude |
+| 29 Dec 2026 | Taken back: no second, "more musical" version. After our repair the notes already fit one scale (owner's take: 2 of 10 outside as sung, 0 after; 54 practice clips: 23% to 3%), so it would change nothing | Claude |
+| 29 Dec 2026 | Speech-like singing: the tune comes from a short hum by the same person, never guessed from the spoken part and not made up | Owner |
+| 29 Dec 2026 | Somebody who cannot hum either is stopped kindly, with a tip; no ideas button before 15 January | Owner |
+| 29 Dec 2026 | The owner records 5 half-sung takes with the words, songs they can name, plus a hum of each. First real examples of this case; one person, so a first look, not proof | Owner |
+| 29 Dec 2026 | The three takes of the morning of 29 December (called 89 to 100% spoken) are not used as examples: the owner is not sure what they were, and they are noisy | Claude |
+| 29 Dec 2026 | When the page knows which part is only spoken, it asks for that part, not for the whole tune | Claude |
 
 Deferred: final test on new people (needs ethics approval), and where the full system is hosted (a team decision).
 

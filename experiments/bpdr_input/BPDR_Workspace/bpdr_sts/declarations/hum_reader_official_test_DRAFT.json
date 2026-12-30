@@ -1,0 +1,103 @@
+{
+  "experiment_id": "hum_reader_official_test",
+  "version": "0.2.0",
+  "status": "DRAFT. Nothing may be opened until the hashes are filled in and the owner says yes.",
+  "drafted": "2026-12-23",
+  "purpose": "The only run of the frozen Hum Reader on the official HumTrans TEST part. HumTrans M03-M05, VALID, TEST and our 100 test songs were not used for any choice.",
+  "frozen": {
+    "note_finder": "results/reader/final/finder_none0.pt",
+    "key_judge": "three runs, chances averaged",
+    "beat_judge": "version 1, three runs, chances averaged",
+    "key_sure_from": 0.7,
+    "no_training_after_opening": true,
+    "sha256": {
+      "models/hum_reader/app.pt": "7d46c110f4aeb7c249e94e153b42a0a293f0efdff9421c6e62fd054f7110b80f",
+      "src/bpdr_sts/hum_reader.py": "80035625ef0fb123322fec030faf889869b3afb27b0639d045f4567a1cca141b",
+      "src/bpdr_sts/key_judge.py": "bf56b0013c86eb11ee0465178c1bb8190ab05481aa439d55b12db9f6aafc1a53",
+      "src/bpdr_sts/beat_judge.py": "c9c674c7f10d264e3a85b4f04d62c77ba20af6d7223b11044cfae9127ee4ad5f",
+      "src/bpdr_sts/reader_app.py": "0d0058a916b592249bc6ada87acf0564bec9c98135ee6d04b102f9a8f05e08db",
+      "src/bpdr_sts/hum_tune.py": "84be2e6a92f01e7f78b2c6712d13c27750c56a85d444be34846688aa086048df",
+      "tools/published_score.py": "bb37bb22d863d3e6b346d495c0b80588aa8d444d7dd52902e0a6b62b3c51ad2d"
+    }
+  },
+  "data": {
+    "files": "every recording in the TEST list of train_valid_test_keys.json; failed files are listed and count as zero",
+    "labels": "the corrected labels published with arXiv 2410.05455, not changed by us",
+    "groups": [
+      "singers heard in training (F01-F05, M01)",
+      "singers never heard (M03, M04, M05), each also alone",
+      "M02 alone (used in earlier work)"
+    ],
+    "counted_from_the_file_list": {
+      "recordings": 769,
+      "songs": 25,
+      "songs_also_in_official_TRAIN": 0,
+      "by_singer": {
+        "F01": 106,
+        "F02": 86,
+        "F03": 61,
+        "F04": 75,
+        "F05": 33,
+        "M01": 97,
+        "M02": 106,
+        "M03": 58,
+        "M04": 107,
+        "M05": 40
+      },
+      "never_heard_singers": 205
+    }
+  },
+  "questions": [
+    {
+      "id": "Q1 notes",
+      "main": "F1 by tools/published_score.py (the rule of their eval.py: start within 50 ms, same semitone, WHOLE recording may move by octaves), average over all recordings with published labels; our notes = note finder + today's key reading of the notes ('model in key')",
+      "also": [
+        "exact octave",
+        "start only",
+        "labels that follow the score only (rule steady() in reader_labels.py, fixed 23 December)"
+      ],
+      "compare": "published 67.3 (any octave) and 65.1 (exact octave); today's rules on the same files",
+      "success": "our 95% interval (songs resampled) is above 67.3",
+      "say_if_not": "We did not beat the published result.",
+      "known_before": "development, singer and song new, 51 recordings: any octave 72.9 (today's rules 63.3), exact octave 24.4 (21.7). The exact octave is expected to stay below the published 65.1, because many people hum in another octave than the score, and is reported as it is."
+    },
+    {
+      "id": "Q2 honest key",
+      "main": "share right among hums with key chance 70% or more, and the share of hums this covers",
+      "success": "at least 90% right and at least 50% of hums"
+    },
+    {
+      "id": "Q3 beat",
+      "main": "right place in the bar, against today's rules; how often right in the surest half",
+      "success": "gain interval above zero. 90% for the surest half is expected to fail (about 80% in development) and is reported as it is."
+    },
+    {
+      "id": "Q4 chords",
+      "main": "share of time with the same chord as our own picker gives for the written tune, all three models against today's app",
+      "success": "gain interval above zero"
+    },
+    {
+      "id": "Q5 asking",
+      "main": "ask the 30% of hums with the lowest key x beat chance, against asking 30% at random; the answer given is the true key and beat",
+      "success": "difference interval above zero"
+    }
+  ],
+  "rules": [
+    "Q2 to Q5 use hums whose labels follow the score, without tunes of 3 beats a bar, as in development",
+    "95% intervals resample songs, 4000 times, seed 0",
+    "Q1 is the main result; Q2 to Q5 are reported all together, whatever they show",
+    "one run; a crash may be repaired only if no score was printed, and is written here"
+  ],
+  "limits": [
+    "the singers are music students and hum, no words",
+    "people without training are not tested; this needs ethics approval",
+    "only 25 songs, so intervals over songs will be wide; none of them is in the official TRAIN part",
+    "the true key is worked out from the written tune",
+    "about a third of the published training labels do not follow the score; a listening check of a sample is still to do"
+  ],
+  "still_to_do_before_opening": [
+    "write the test program and try it on development songs",
+    "check in the paper whether 67.3 is for all test files or only the filtered ones, and use the same list",
+    "the owner's yes"
+  ]
+}

@@ -40,9 +40,9 @@ def _mute(n: int, parts: list) -> np.ndarray:
         if b > a: g = np.minimum(g, -QUIET * np.clip(np.minimum((t - a + .008) / .016, (b - t + .008) / .016), 0, 1))
     return 10 ** (np.interp(np.arange(n) / H.SR, t, g) / 20)
 
-def repair(x: np.ndarray, T: np.ndarray, reader: H.Reader, y1: np.ndarray, k1: np.ndarray, r1: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Optional[Voice], np.ndarray]:
+def repair(x: np.ndarray, T: np.ndarray, reader: H.Reader, y1: np.ndarray, k1: np.ndarray, r1: np.ndarray, border: float = BORDER) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Optional[Voice], np.ndarray]:
     """x: the voice, T: inside notes, y1/k1/r1: sound, knobs and reading after the loudness step. Returns sound, knobs, steadied notes, reading, the voice taken apart, muted time at the start of each note"""
-    N = T.copy(); N[:, 2] = np.round(N[:, 2]); n = len(N); on, end = N[:, 0], N[:, 0] + N[:, 1]; ok1 = heard(r1, N); S = ~ok1 & (.5 - np.abs(T[:, 2] - N[:, 2]) >= BORDER); same = (y1, k1, np.zeros(n, bool), r1, None, np.zeros(n))
+    N = T.copy(); N[:, 2] = np.round(N[:, 2]); n = len(N); on, end = N[:, 0], N[:, 0] + N[:, 1]; ok1 = heard(r1, N); S = ~ok1 & (.5 - np.abs(T[:, 2] - N[:, 2]) >= border); same = (y1, k1, np.zeros(n, bool), r1, None, np.zeros(n))
     if not S.any(): return same
     V = Voice(x, H.SR); t, sung = V.t, np.isfinite(V.line); gap = np.r_[True, on[1:] - end[:-1] > SAME]; ts = np.arange(len(x)) / H.SR
     def sound(S: np.ndarray, w: np.ndarray, k: np.ndarray) -> np.ndarray:

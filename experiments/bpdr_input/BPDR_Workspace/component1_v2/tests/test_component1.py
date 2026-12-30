@@ -19,6 +19,15 @@ class Method(unittest.TestCase):
         x = np.ones(3 * H.SR); y, k, _, _ = H.shape(x, NOTES, lambda z: NOTES + [.1, 0, 0]); self.assertTrue((x == y).all()); self.assertFalse(k.any())
     def test_reader_with_no_notes(self): self.assertFalse(H.shape(np.ones(3 * H.SR), NOTES, lambda z: np.zeros((0, 3)))[1].any())
 
+class Chain(unittest.TestCase):
+    """2.6: only when a version is asked for by name"""
+    def test_a_note_at_the_edge_and_times_stay(self):
+        from component1.engine import hum_reader, voice_kind
+        t = np.arange(3 * H.SR) / H.SR; f = np.select([t < 1, t < 2], [220., 247.], 277.); x = .3 * sum(np.sin(k * 2 * np.pi * np.cumsum(f) / H.SR) / k for k in range(1, 8))
+        with mock.patch.object(hum_reader, "with_pitch", return_value=[dict(on=a + H.LEAD, off=a + H.LEAD + .9, cents=100. * (m - 69)) for a, m in ((-.02, 57), (1., 59), (2., 61))]): r = H.listen(x, "sung")
+        self.assertTrue(np.allclose(r["notes"][:, 0], [0, 1, 2])); self.assertTrue(np.allclose(r["notes"][:, 1], [.88, .9, .9])); self.assertGreaterEqual(min(r["times"]), 0); self.assertLess(max(r["times"]), 3.01)
+
+
 class Choose(unittest.TestCase):
     """the note chooser: only for humming, never in the way"""
     def line(self): t = np.arange(0, 4, .01); m = np.repeat([57., 59., 60.45, 62., 57., 59., 61., 57.], 50); return t, 440 * 2 ** ((m - 69) / 12), np.ones(400, bool), np.full(400, -20.), np.c_[np.arange(8) * .5, np.full(8, .45), m[::50]]

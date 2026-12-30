@@ -1,0 +1,54 @@
+Declaration written: C:\Users\lnipu\Projects\Music Rp\RP\J26-DS-339\experiments\bpdr_input\BPDR_Workspace\debate_room\_b_audit\declaration.json (sha256=6b03ee883351...)
+Running Vocadito H-I1a boundary curves & Section 11 ablation (39 windows)...
+Running v64 H-I1b pitch curves & H-I2/H-I3 checks (498 records)...
+Saved AIC dev results to C:\Users\lnipu\Projects\Music Rp\RP\J26-DS-339\experiments\bpdr_input\BPDR_Workspace\debate_room\_b_audit\aic_dev_results.json
+Section 11 ablation: {
+  "pesto_notes_from_track": {
+    "note_f1": [
+      0.4863,
+      0.4313,
+      0.546
+    ],
+    "onset_f1": [
+      0.61,
+      0.5609,
+      0.659
+    ]
+  },
+  "segment_median_gap_only": {
+    "note_f1": [
+      0.3277,
+      0.2494,
+      0.4126
+    ],
+    "onset_f1": [
+      0.5314,
+      0.446,
+      0.6162
+    ]
+  },
+  "segment_median_extractor_boundaries": {
+    "note_f1": [
+      0.6015,
+      0.5524,
+      0.6515
+    ],
+    "onset_f1": [
+      0.7671,
+      0.7345,
+      0.8008
+    ]
+  },
+  "studio_v1_boundary_hints_plus_median_rule": {
+    "note_f1": [
+      0.6307,
+      0.5849,
+      0.6755
+    ],
+    "onset_f1": [
+      0.7732,
+      0.7309,
+      0.8114
+    ]
+  }
+}

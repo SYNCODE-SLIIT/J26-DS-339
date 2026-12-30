@@ -60,9 +60,9 @@ def test_no_ideas_for_singing(c): i = c.post("/api/record", content=(S / "sung.w
 @need
 def test_the_choice_changes_only_what_people_hear(c, monkeypatch):
     import json, voice_page.app as A
-    asked = []; real = A.prepare; monkeypatch.setattr(A, "prepare", lambda *a, **k: asked.append(1) or real(*a, **k)); i = c.post("/api/record", content=(S / "sung.wav").read_bytes()).json()["id"]; o = c.post(f"/api/{i}/options").json()["options"]; assert o[0] == "Your recording, clearly in tune" and o[-1] == "Your recording, only cleaned"; d = A.KEEP / i; first, n = (d / "accepted.wav").read_bytes(), sf.info(d / "current.wav").frames; heard = set()
+    asked = []; real = A.prepare; monkeypatch.setattr(A, "prepare", lambda *a, **k: asked.append(1) or real(*a, **k)); i = c.post("/api/record", content=(S / "sung.wav").read_bytes()).json()["id"]; o = c.post(f"/api/{i}/options").json()["options"]; assert o[:2] == ["Your recording, in tune and natural", "Your recording, clearly in tune"] and o[-1] == "Your recording, only cleaned"; d = A.KEEP / i; first, n = (d / "accepted.wav").read_bytes(), sf.info(d / "current.wav").frames; heard = set()
     for k in range(len(o)):
-        c.post(f"/api/{i}/pick", json={"n": k}); f = c.post(f"/api/{i}/finish").json(); heard.add((d / "voice.wav").read_bytes()); assert f["found"] and not f["changed"] and (d / "accepted.wav").read_bytes() == first and sf.info(d / "voice.wav").frames == n and json.loads((d / "voice_page_report.json").read_text())["same_timing"]
+        c.post(f"/api/{i}/pick", json={"n": k}); f = c.post(f"/api/{i}/finish").json(); heard.add((d / "voice.wav").read_bytes()); assert f["found"] and len(f["notes"]) == 2 and min(f["notes"]) >= 3 and all(sf.info(d / f"heard_{q}.wav").frames == n for q in ("raw", "sent")) and not f["changed"] and (d / "accepted.wav").read_bytes() == first and sf.info(d / "voice.wav").frames == n and json.loads((d / "voice_page_report.json").read_text())["same_timing"]
     assert len(heard) == len(o) and len(asked) == 1
 @need
 def test_an_old_pick_is_forgotten_when_the_tune_changes(c):
@@ -158,3 +158,17 @@ def test_pretend_noisy_room_on_the_page():
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge"); g = b.new_page(viewport=dict(width=390, height=844)); bad = []; g.on("pageerror", lambda e: bad.append(str(e))); g.goto(URL); g.set_input_files("#file", str(S / "noisy.wav")); g.wait_for_selector("#poor:not([hidden])", timeout=60000); g.screenshot(path=str(S / "11_poor.png")); g.click("#pooragain"); g.wait_for_selector("#start:not([hidden])")
         g.set_input_files("#file", str(S / "noisy.wav")); g.wait_for_selector("#poor:not([hidden])", timeout=60000); g.click("#poorok"); g.wait_for_function("document.querySelector('#poor').hidden && document.querySelector('#busy').hidden", timeout=90000); assert not g.is_visible("#oops"); assert not bad; b.close()
+
+
+def test_natural_voice_and_tones():
+    from voice_page import natural as N
+    x = tune(); T = np.array([[.1, .5, 60.], [.7, .5, 62.], [1.3, .5, 64.]]); y = N.moved(x, T); assert len(y) == len(x) and np.isfinite(y).all(); assert np.array_equal(N.moved(x, np.zeros((0, 3))), x)
+    z = N.pleasant(x, T); assert len(z) == len(x) and np.abs(z).max() <= .94
+    q = N.tones(T, len(x)); assert len(q) == len(x) and np.abs(q).max() <= 1 and np.abs(q[int(.62 * N.SR): int(.69 * N.SR)]).max() < 1e-9 and np.abs(q[int(.2 * N.SR): int(.5 * N.SR)]).max() > .05; assert not N.tones(np.zeros((0, 3)), 100).any()
+
+
+def test_a_known_spoken_part_is_asked_for_not_the_whole_tune(monkeypatch):
+    import voice_page.app as A
+    monkeypatch.setattr(A, "listen", lambda x, n: dict(notes=np.zeros((9, 3)), certain=.3)); x = tune()
+    s = dict(parts=[[1., 2.]], whole=False, began=0, log=[]); A.no_tune(s, x); assert s["parts"] == [[1., 2.]] and not s["whole"] and not s["vague"]
+    s = dict(parts=[], whole=False, began=0, log=[]); A.no_tune(s, x); assert s["whole"] and s["vague"]

@@ -1,0 +1,26 @@
+{
+  "frozen_json_sha256": "2d79acc285e03ca81c5c7887fe45307928b8791e68d48639d1ca86012fe009e3",
+  "git_head": "a63d25d3d82174b797aeec3473064ad2a99e81d8",
+  "git_note": "working tree has UNCOMMITTED changes to tools/evaluate_aic_dev.py and studio/question_engine.py (both hashed in the freeze)",
+  "unhashed_dependency_files": {
+    "source/bpdr_input/studio/boundary.py": "07a0ac9aa22362f6458a343fbbcf4d14d40f684989c4bc8bed3805efb3a57201",
+    "source/bpdr_input/studio/clean.py": "1b02ed788d3d23fdf75a51fdbe6d90a7df33b8e22cce798b67a4c0a03c77e863",
+    "source/bpdr_input/studio/evidence.py": "602c6ac9a1f44df9a4fb0376324b54f9a36f6730d105f0f8ee43e00efef00ad6",
+    "tools/benchmark_studio_vocadito.py": "2a9a500ea9833a08c07d63093b27c842eac221c8a84a5364f758d80971b728dc",
+    "tools/analyze_r1_e2e.py": "542b98b5fa421954ef1fff5052a2787d141a3a24dcf0fe85da2a9e4273f84fb4"
+  },
+  "vocadito_dataset": {
+    "n_files": 202,
+    "tree_sha256": "84e0b32b8df7edb1d28e053b78f95c84504406c2cc825b8ef3a68ea6a017ee0a"
+  },
+  "package_versions": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "torch": "2.14.0",
+    "pesto-pitch": "2.0.1",
+    "librosa": "1.0.0",
+    "soundfile": "0.14.0",
+    "praat-parselmouth": "0.4.7"
+  },
+  "python": "3.12.14"
+}

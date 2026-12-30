@@ -12,13 +12,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
-from . import better as B, find, join as J, takes
+from . import better as B, find, join as J, natural, takes
 from component1 import prepare
 from component1.clean import clean
-from component1.handover import VERSION, _load, _to_rate, listen
+from component1.handover import VERSION, _load, _to_rate, listen, next_reader
 if not VERSION.startswith("component1-2."): raise ImportError(f"this page needs Component 1 2.x, but found {VERSION}")
 HERE = Path(__file__).resolve().parent; KEEP = HERE.parent / "recordings"; SR = J.SR; MOST = 25 * 1024 * 1024; LONGEST = 20.; SID = re.compile(r"[0-9a-f]{16}"); LOCK = threading.Lock()
-SOUNDS = ("input", "current", "try", "lead", "accepted", "better_0", "better_1", "better_2", "better_3", "voice", "first")
+SOUNDS = ("input", "current", "try", "lead", "accepted", "better_0", "better_1", "better_2", "better_3", "voice", "first", "heard_raw", "heard_sent")
 LOST = "We could not find a clear tune in it. Please hum the tune, so that the next step has something to work with."
 
 IDEAS_BY = "rules"
@@ -34,7 +34,8 @@ def check_sound(s: Dict[str, Any], x: np.ndarray) -> None: q = clearness(x); s["
 TUNE = .61                               # the note chooser is less certain than this: probably no tune. 0 of 51 hums and 3 of 51 untrained singers are below it, but only 22 of 44 readers: a question, not a detector
 UNSURE = "We are not sure about this tune. Please listen to it before you go on."
 def no_tune(s: Dict[str, Any], x: np.ndarray) -> None:
-    """too vague to be a tune: ask for a hum of the whole tune. Never stops anybody"""
+    """too vague to be a tune: ask for a hum of the whole tune. When we already know which part is only spoken, that part is asked for instead (3 of 24 half-spoken recordings lost that question before)"""
+    if s.get("parts") and not s.get("whole"): s["vague"] = False; return
     try: h = listen(x * min(1., .98 / max(1e-9, float(np.abs(x).max()))), "meant"); c = h.get("certain"); s["vague"] = bool(len(h["notes"]) < 3 or (c is not None and c < TUNE))
     except Exception: c = None; s["vague"] = False
     if s["vague"]: s.update(whole=True, parts=[])
@@ -54,7 +55,7 @@ def read(p: Path) -> np.ndarray: return sf.read(p)[0]
 def source(d: Path, s: Dict[str, Any], x: np.ndarray) -> None:
     """a new tune to hand on: everything made from the old one is thrown away"""
     write(d / "current.wav", x); s.update(ready=None, names=[], better="", insist=False, notes="", again=None, cut=False, stopped=False)
-    for n in ("voice", "accepted", "listen", "clean", "try", *(f"better_{i}" for i in range(4))): (d / f"{n}.wav").unlink(missing_ok=True)
+    for n in ("voice", "accepted", "listen", "clean", "try", "heard_raw", "heard_sent", *(f"better_{i}" for i in range(4))): (d / f"{n}.wav").unlink(missing_ok=True)
 def ready(d: Path, s: Dict[str, Any]) -> Dict[str, Any]:
     """component1.prepare on the tune, once. What is handed on is always its repaired file; with no tune at all nothing is handed on, never the plain recording"""
     if s.get("stopped"): raise Say("We could not hear a tune, so nothing was sent to the next step. Please record it again.")
@@ -147,7 +148,10 @@ def options(d: Path) -> Dict[str, Any]:
     except B.CanNot as e: why = str(e)
     if not L and R["found"]:
         T = np.array(json.loads((d / "component1_report.json").read_text(encoding="utf-8")).get("private", {}).get("inside_notes", []), float).reshape(-1, 3); what = "hum" if hummed else "recording"
-        if len(T): L.append((f"Your {what}, clearly in tune", B.in_tune(x, T)))
+        if len(T):
+            try: L.append((f"Your {what}, in tune and natural", natural.pleasant(x, T)))
+            except Exception as e: note(s, "natural voice failed", why=repr(e)[:200])
+            L.append((f"Your {what}, clearly in tune", B.in_tune(x, T)))
         if R["steadied"]: L.append((f"Your {what}, small repairs", read(d / "listen.wav")))
     if not L: note(s, "no better version", why=why); state(d, s); return dict(options=[], why=why)
     L.append(("Only your hum" if hummed else "Your recording, only cleaned", x)); offer(d, s, L); note(s, "offered", names=s["names"], why=why, took=round(time.time() - t, 1)); state(d, s); return dict(options=s["names"], why=why)
@@ -170,12 +174,19 @@ def pick(d: Path, n: int) -> Dict[str, Any]:
     y = read(d / f"better_{n}.wav"); note(s, "picked", name=names[n]); plain = n == len(names) - 1
     if names[n].startswith("Idea"): source(d, s, y); s["changed"] = True      # here the made sound is the only one that holds the tune, so it is also what is handed on
     write(d / "voice.wav", y); s.update(better="" if plain else names[n], insist=True); state(d, s); return view(d, s)
+def what_next_hears(d: Path, s: Dict[str, Any]) -> Optional[list]:
+    """the notes the next part's reader finds in the recording and in our file, as simple tones. Only for listening; nothing of it is handed on"""
+    try:
+        L = []
+        for n, f in (("heard_raw", "current"), ("heard_sent", "accepted")): x = read(d / f"{f}.wav"); x = x * min(1., .98 / max(1e-9, float(np.abs(x).max()))) if f == "current" else x; T = next_reader(x); write(d / f"{n}.wav", natural.tones(T, len(x))); L.append(len(T))
+        return L
+    except Exception as e: note(s, "no tones", why=repr(e)[:200]); return None
 def finish(d: Path) -> Dict[str, Any]:
     s = state(d); R = ready(d, s); words = "words" in s.get("better", "")
     if not (d / "voice.wav").is_file(): write(d / "voice.wav", read(d / "clean.wav"))
-    x = _to_rate(*_load(d / "input.wav")); write(d / "first.wav", x * min(B.loud(read(d / "voice.wav")) / max(B.loud(x), 1e-6), .95 / max(float(np.abs(x).max()), 1e-6)))      # for the page only: a louder one would sound better for no good reason
+    x = _to_rate(*_load(d / "input.wav")); N = what_next_hears(d, s) if R["found"] else None; write(d / "first.wav", x * min(B.loud(read(d / "voice.wav")) / max(B.loud(x), 1e-6), .95 / max(float(np.abs(x).max()), 1e-6)))      # for the page only: a louder one would sound better for no good reason
     out = dict(version=VERSION, accepted_audio=str(d / "accepted.wav") if R["found"] else None, listening_audio=str(d / "voice.wav"), same_timing=not words, tune_found=R["found"], reason=R["reason"], heard_version=s.get("better", ""), tune_made_by_program=s.get("better", "").startswith("Idea"), changed=s["changed"], words_lost=s["words_lost"] or words)
-    (d / "voice_page_report.json").write_text(json.dumps(out, indent=1), encoding="utf-8"); note(s, "finished", **{k: v for k, v in out.items() if not k.endswith("audio")}); state(d, s); return dict(ok=True, found=R["found"], broken=R["broken"], changed=s["changed"], better=s.get("better", ""), words=words, repaired=bool(R["found"] and R.get("changed")), other=bool(R["found"] and R.get("other") and s.get("others", 0) < 2), warnings=R["warnings"] + [UNSURE] * bool(s.get("vague")) if R["found"] else [BROKEN if R["broken"] else LOST])
+    (d / "voice_page_report.json").write_text(json.dumps(out, indent=1), encoding="utf-8"); note(s, "finished", **{k: v for k, v in out.items() if not k.endswith("audio")}); state(d, s); return dict(ok=True, notes=N, found=R["found"], broken=R["broken"], changed=s["changed"], better=s.get("better", ""), words=words, repaired=bool(R["found"] and R.get("changed")), other=bool(R["found"] and R.get("other") and s.get("others", 0) < 2), warnings=R["warnings"] + [UNSURE] * bool(s.get("vague")) if R["found"] else [BROKEN if R["broken"] else LOST])
 
 async def body(q: Request) -> bytes:
     raw = bytearray()

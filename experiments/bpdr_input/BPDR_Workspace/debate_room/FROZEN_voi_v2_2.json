@@ -1,0 +1,43 @@
+{
+  "frozen_block": {
+    "version": "voi_stopping_rule_v2.2",
+    "eps_policy": 0.1,
+    "X": 0.1,
+    "onset_tol_s": 0.05,
+    "ask_rule": "score >= tau",
+    "tie_break": "lower |p-0.5| then earlier time",
+    "impact_choice": "I_b = 1",
+    "K_total": 3,
+    "K_pitch": 1,
+    "allocation": "pitch slot first if >= tau_pitch, then boundary by descending EVOI_b",
+    "endpoint": "T2 efficiency: adaptive K vs fixed K=3 lowest-confidence; non-inferior lower95 > -0.01 AND question reduction CI excludes 0",
+    "oracle": "A1",
+    "scoring_reference": "mean(A1,A2)",
+    "tau_boundary_deployed": 0.21332,
+    "tau_boundary_per_fold": {
+      "S1": 0.22893,
+      "S10": 0.21365,
+      "S11": 0.21313,
+      "S13": 0.21807,
+      "S15": 0.21017,
+      "S20": 0.21077,
+      "S21": 0.20957,
+      "S22": 0.21205,
+      "S23": 0.21612,
+      "S25": 0.21091,
+      "S28": 0.21443,
+      "S29": 0.22738,
+      "S5": 0.20173,
+      "S7": 0.2031
+    },
+    "tau_pitch": null,
+    "block_sha256": "cd278d24c548d0da22791ee8ebe1a5fcdbe82100b944d22aa6a1df3afc802063"
+  },
+  "files": {
+    "spec_sha256": "d3dd451144006af418b4811375d039844e13f0361cfc0e5098e2b5400a2570df",
+    "script_sha256": "cd3e2c302d352774e3b5026edb19df547e7fd62797c5fb38e6a3ea78d8216297",
+    "results_sha256": "0c668519849e7ac0fdc35b0979be9fa5c6ed7f0122b3311eb35284ba9e6b5355"
+  },
+  "existing_policy_hash_for_reference": "272c77a0fc1cb0cdfa753e8c129ed7335fc9342c9bab847b6415f2909d281a05",
+  "note": "Any change to a rule, parameter or any of these files voids the freeze; T2 runs once per hash."
+}

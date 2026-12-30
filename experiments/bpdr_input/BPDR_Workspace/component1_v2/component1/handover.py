@@ -24,6 +24,8 @@ BEFORE, AFTER = .09, .07                # seconds that may be softened before / 
 DB_B, DB_A = 18., 12.                   # most softening before / after, in dB
 ROUNDS, NEAR = 2, .25                   # rounds of asking the reader; how far away a note still counts as the same one
 NOISE_EAR = False                       # a second pitch tool for noisy rooms: tested 28 December, did not pass, stays off. Kept only so that the test can be repeated
+LEAD = .3                               # seconds of near silence put in front before we listen: a note that starts at the edge of the file is lost without it. Only when a version is asked for by name
+CENTRE = True                           # with the meant notes, a note close to the border of two semitones may be steadied too
 PAUSES = True                           # silent pauses in the handed-on file (2.4); False = exactly 2.3
 Reader = Callable[[np.ndarray], np.ndarray]
 _LOCK = threading.Lock(); _FINDERS: List[Tuple[Any, float]] = []
@@ -94,6 +96,8 @@ def listen(x: np.ndarray, notes: str = "") -> Dict[str, Any]:
     from .engine.decomposition import extract_f0_independent
     from .engine.note_repair import frame_energy_db
     from .engine.preprocess import preprocess_universal_vocal
+    lead = LEAD if notes else 0.
+    if lead: x = np.r_[np.random.default_rng(0).normal(0, .001, int(lead * SR)), x]
     z, _ = preprocess_universal_vocal(x.astype(np.float32), SR, enable_hdemucs=False); t, f, v, tool = extract_f0_independent(z, SR); noisy, trouble = 0., ""
     if NOISE_EAR:
         try:
@@ -113,6 +117,8 @@ def listen(x: np.ndarray, notes: str = "") -> Dict[str, Any]:
             M, _, certain = choose(T, np.asarray(t), np.asarray(f), np.asarray(v), np.asarray(db)); other = int((np.round(M[:, 2]) != np.round(sung)).sum()); T = M if use == "meant" else T
         except Exception as e:
             if use == "meant": warning = f"The meant notes could not be chosen, so the sung ones were used ({type(e).__name__})."
+    if lead:                                                                              # back to the times of the recording
+        end = T[:, 0] + T[:, 1] - lead; T = T.copy(); T[:, 0] = np.maximum(0, T[:, 0] - lead); T[:, 1] = end - T[:, 0]; k = T[:, 1] > .03; T, sung = T[k], sung[k]; k = np.asarray(t) >= lead; t, hz = np.asarray(t)[k] - lead, hz[k]
     return dict(notes=T, sung=sung, kind=kind, used=use, other=other, certain=certain, warning=warning, noisy=round(noisy, 3), talking=float(chance.get("speech", 0.)), voiced=float(np.mean(hz > 0)), times=t[::step].round(3).tolist(), f0=[round(float(h), 1) if h > 0 else None for h in hz[::step]])
 
 
@@ -191,7 +197,7 @@ def prepare(source: Any, folder: Any, reader: Reader = next_reader, notes: str =
                     except Exception as e: z = x; out["warnings"].append(f"The pauses were not made silent ({type(e).__name__}).")
                 y = z
                 if len(T): y, k, first, now = shape(z, T, reader)
-                try: y, k, held, now, *_ = repair(z, T, reader, y, k, now) if len(T) else (y, k, held, now)
+                try: y, k, held, now, *_ = repair(z, T, reader, y, k, now, **(dict(border=0.) if CENTRE and notes == "meant" and heard.get("certain") else {})) if len(T) else (y, k, held, now)
                 except Exception as e: problem = f"Notes could not be steadied, so only the loudness was changed ({type(e).__name__}: {e})."
             except Exception as e: problem = f"The next part could not be asked, so nothing was changed ({type(e).__name__}: {e})"
         soft, how = clean(x, T); nice = soft                                              # the copy for people; the handed-on sound never sees it
