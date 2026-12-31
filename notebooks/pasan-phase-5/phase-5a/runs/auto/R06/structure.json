@@ -1,0 +1,126 @@
+{
+ "settings": {
+  "structured": [
+   0.7,
+   0.15,
+   0.5,
+   0.5,
+   0.6
+  ],
+  "most_exact": [
+   0.7,
+   0.15,
+   0.5,
+   0.5,
+   1
+  ]
+ },
+ "val": {
+  "safe": {
+   "exact": 35.19,
+   "one_chord_songs": 69.38,
+   "changes_per_bar": 0.75,
+   "bars_changing_on_beat_3": 15.3,
+   "same_two_chords_as_bar_before": 1.03,
+   "changes_on_beats_2_4": 17.47,
+   "repeated_bars_same_chords": 82.52,
+   "melody_fit": 66.02,
+   "chords_per_song": 4.39
+  },
+  "real": {
+   "exact": 100.0,
+   "one_chord_songs": 19.62,
+   "changes_per_bar": 1.04,
+   "bars_changing_on_beat_3": 22.06,
+   "same_two_chords_as_bar_before": 2.26,
+   "changes_on_beats_2_4": 9.8,
+   "repeated_bars_same_chords": 89.86,
+   "melody_fit": 52.94,
+   "chords_per_song": 7.06
+  },
+  "structured": {
+   "exact": 34.74,
+   "one_chord_songs": 53.59,
+   "changes_per_bar": 0.75,
+   "bars_changing_on_beat_3": 13.04,
+   "same_two_chords_as_bar_before": 2.44,
+   "changes_on_beats_2_4": 0.0,
+   "repeated_bars_same_chords": 99.75,
+   "melody_fit": 64.49,
+   "chords_per_song": 4.54,
+   "exact_minus_safe": [
+    -1.38,
+    0.47
+   ]
+  },
+  "most_exact": {
+   "exact": 35.97,
+   "one_chord_songs": 65.55,
+   "changes_per_bar": 0.63,
+   "bars_changing_on_beat_3": 10.78,
+   "same_two_chords_as_bar_before": 1.98,
+   "changes_on_beats_2_4": 0.0,
+   "repeated_bars_same_chords": 99.86,
+   "melody_fit": 64.35,
+   "chords_per_song": 4.17,
+   "exact_minus_safe": [
+    0.17,
+    1.43
+   ]
+  }
+ },
+ "test": {
+  "safe": {
+   "exact": 33.0,
+   "one_chord_songs": 67.76,
+   "changes_per_bar": 0.75,
+   "bars_changing_on_beat_3": 15.29,
+   "same_two_chords_as_bar_before": 0.58,
+   "changes_on_beats_2_4": 17.98,
+   "repeated_bars_same_chords": 80.5,
+   "melody_fit": 68.64,
+   "chords_per_song": 4.91
+  },
+  "real": {
+   "exact": 100.0,
+   "one_chord_songs": 18.69,
+   "changes_per_bar": 1.05,
+   "bars_changing_on_beat_3": 24.65,
+   "same_two_chords_as_bar_before": 3.02,
+   "changes_on_beats_2_4": 11.87,
+   "repeated_bars_same_chords": 87.59,
+   "melody_fit": 54.42,
+   "chords_per_song": 8.61
+  },
+  "structured": {
+   "exact": 31.97,
+   "one_chord_songs": 55.61,
+   "changes_per_bar": 0.75,
+   "bars_changing_on_beat_3": 12.94,
+   "same_two_chords_as_bar_before": 2.12,
+   "changes_on_beats_2_4": 0.0,
+   "repeated_bars_same_chords": 99.3,
+   "melody_fit": 67.14,
+   "chords_per_song": 5.19,
+   "exact_minus_safe": [
+    -1.82,
+    -0.29
+   ]
+  },
+  "most_exact": {
+   "exact": 33.36,
+   "one_chord_songs": 67.29,
+   "changes_per_bar": 0.65,
+   "bars_changing_on_beat_3": 11.15,
+   "same_two_chords_as_bar_before": 1.79,
+   "changes_on_beats_2_4": 0.0,
+   "repeated_bars_same_chords": 99.57,
+   "melody_fit": 66.82,
+   "chords_per_song": 4.87,
+   "exact_minus_safe": [
+    -0.06,
+    0.77
+   ]
+  }
+ }
+}

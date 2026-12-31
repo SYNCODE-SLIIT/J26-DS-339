@@ -1,0 +1,22 @@
+{
+ "song1_A": "structured",
+ "song1_B": "safe",
+ "song1_C": "loop 1",
+ "song1_D": "real",
+ "song2_A": "safe",
+ "song2_B": "structured",
+ "song2_C": "real",
+ "song2_D": "loop 1",
+ "song3_A": "structured",
+ "song3_B": "loop 1",
+ "song3_C": "safe",
+ "song3_D": "real",
+ "song4_A": "loop 1",
+ "song4_B": "safe",
+ "song4_C": "real",
+ "song4_D": "structured",
+ "song5_A": "real",
+ "song5_B": "structured",
+ "song5_C": "safe",
+ "song5_D": "loop 1"
+}

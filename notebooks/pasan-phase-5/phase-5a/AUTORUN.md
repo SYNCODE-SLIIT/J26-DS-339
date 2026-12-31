@@ -14,9 +14,9 @@ A run happens every 6 hours while the Claude session is open.
 ## Current state
 | | |
 |---|---|
-| Latest finished run | R09 (R07 to R09 use the R06 data, files under `runs/auto/R06`; no notebooks) |
+| Latest finished run | R10 (R07 to R10 use the R06 data; R07 to R09 files are under `runs/auto/R06`, R10 under `runs/auto/R10`; no notebooks) |
 | Three suggestions per song | `loopfit.three`: safe version + two fitted four-bar loops (R09); listening examples in `suggestions/` |
-| **In progress** | R10, started 28 Dec about 17:40 (see the R10 entry). After it: R11, R12, R13, in that order, reporting to Pasan after each |
+| Plan approved by Pasan | R10 done, target missed. R11, R12, R13 not started: report to Pasan after each run |
 | Schedule | The 6-hour recurring job was cancelled by Pasan on 28 Dec. Runs now happen only when asked |
 | Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
 | Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
@@ -208,20 +208,57 @@ Three complete progressions per song, no training. `best of 3` lets the listener
 - Diverse paths beat the controls only when choosing every 4 or 8 bars, and often replaced one held chord by another.
 - `python -m p5a.listen` writes `suggestions/`: 6 random test songs, 5 blinded versions each (`listening_test.html`, `answer_key.json`, `chord_sheets.md`). Song melodies are synthesised from the extracted singing. Nobody has listened to them yet.
 
-### R10 (28 Dec 2026, R06 data): whole-song context — IN PROGRESS
+### R10 (28 Dec 2026, R06 data): whole-song context — target missed
 Pasan approved a plan of four runs (R10 to R13), one at a time. Baseline for all: the R06 mix `J_long+BiLSTM`, 38.38 / 35.32%.
 - **`J_full`:** first stage on windows of up to 256 beats, second stage on whole songs, each read twice per epoch. Scored on whole songs.
 - **`BiLSTM_long`:** first stage on windows of up to 256 beats, second stage like `J_long` (256 beats).
 - **Source mix kept:** Hooktheory clips are short, so windows are grouped by length and drawn so that each source keeps its share of beats (54 / 30 / 15%, as with 64 beats). Class `Long` in `p5a/auto.py`.
 - **Success, fixed before training:** `J_full+BiLSTM_long` beats 38.38% on validation with the interval above 0, and test is not worse. Also report songs where one chord takes over half the beats (R06 mix 71.3 / 69.6%, true 19.6 / 17.8%).
 - **Checked before training:** old scores reproduce exactly after the code change; both models ran through every stage in miniature; `r10_report check` gives the R06 numbers.
-- **To finish:** `./auto_train.sh R10 3 J_full BiLSTM_long` (safe to rerun, finished stages are kept), then `python -m p5a.auto test R10 J_full BiLSTM_long`, then `python -m p5a.r10_report`.
+- Trained 17:40 to about 03:05 at background priority. Score with `auto test`, then `python -m p5a.r10_report` (`runs/auto/R10/report.json`).
+
+| Exact accuracy | Validation | Test |
+|---|---|---|
+| `J_long+BiLSTM` (R06, baseline) | 38.38% | 35.32% |
+| **`J_full+BiLSTM_long`** (planned comparison) | 38.37% (-0.01; -0.57 to +0.55) | 35.03% (-0.29; -0.79 to +0.23) |
+| `J_full`, 3 seeds averaged (mean of seeds 36.40 / 32.88) | 37.27% | 33.50% |
+| `J_long`, 3 seeds averaged | 37.72% | 34.89% |
+| `BiLSTM_long`, 3 seeds averaged (mean of seeds 36.67 / 34.54) | 37.69% | 35.12% |
+| `BiLSTM`, 3 seeds averaged | 36.99% | 34.36% |
+| `J_long+BiLSTM_long` | 38.32% | 35.50% |
+| All four | 38.54% (+0.16; -0.10 to +0.41) | 35.35% |
+
+- **Whole songs did not help the Transformer:** `J_full` - `J_long` is -0.45 (-1.29 to +0.32) / -1.39 (-2.16 to -0.64). It changed both stages, so which one is to blame was not separated.
+- **256 beats helped the BiLSTM alone:** +0.70 (0.08 to 1.33) / +0.76 (0.05 to 1.50). The gain disappears in the mix.
+- **Context beyond 256 beats adds almost nothing:** the same `J_full` weights read with 128 / 256 / whole song give 35.84 / 36.23 / 36.40 on validation and 32.41 / 32.85 / 32.88 on test.
+- **Variety got slightly worse:** one chord on over half the beats in 74.6 / 73.4% of songs (R06 mix 71.3 / 69.6).
+- **Function (summed):** 55.23 / 56.05%, no better than the R06 mix (55.51 / 56.43).
+- Best stays the R06 mix. "All four" is not a new best: its gain is within noise and was one of several mixes looked at.
 - **Before R11:** the 55.1% function baseline in the plan is from the R02 mix; the R06 mix already gives 55.5 / 56.4%, so compare with that or R10. `FuncFirst` (R01) already trained on function and gave no better function.
+
+### Listening test 1 and the structured version (30 Dec 2026, R06 models, no training; asked for by Pasan)
+**Pasan's ratings** (one listener; songs 1, 2, 4, 5, 6; "3/4" and "2/4" counted as out of 5): loop 1 4.4, famous loop 4.2, loop 2 4.0, safe 3.25 (4 songs), real 3.2. Song 9 (known to him, a training song, full length): real 5, safe 4, loops 3 to 3.5. Exact accuracy does not follow these ratings. His notes: repeated sections should get the same chords, chords should change every bar or half bar, less sitting on the tonic.
+
+**Checked:** bars with nearly the same melody (cosine 0.9+) have the same true chord on 90 / 88% of beats (validation / test), a random bar of the song 32 / 28%.
+
+**`p5a.structure`**: repeated bars share their probabilities and get the same chords, changes only on beats 1 and 3, optional limit on the share of one chord. Key from the singing alone. Settings from 108 on validation. Rule fixed before the final tuning: lose at most 0.5 points, no more changes on beat 3 than real songs, then fewest one-chord songs.
+
+| Validation / test | Exact | One chord on over half | Changes per bar | Changes on beats 2 and 4 | Repeated bars, same chords |
+|---|---|---|---|---|---|
+| Safe | 35.19 / 33.00% | 69 / 68% | 0.75 / 0.75 | 17 / 18% | 83 / 81% |
+| **Structured** (for listening) | 34.74 / 31.97% | 54 / 56% | 0.75 / 0.75 | 0 / 0% | 100 / 99% |
+| Most exact setting (no limit on one chord) | 35.97 / 33.36% | 66 / 67% | 0.63 / 0.65 | 0 / 0% | 100 / 100% |
+| Real | 100% | 20 / 19% | 1.04 / 1.05 | 10 / 12% | 90 / 88% |
+
+- Structured minus safe: -1.38 to +0.47 / -1.82 to -0.29. Most exact minus safe: +0.17 to +1.43 / -0.06 to +0.77.
+- **A first version was replaced after its test scores and test chord sheets had been seen:** it often swung between two chords inside every bar (same two chords as the bar before in 8.4% of validation bars, real 2.3%, now 2.4%). The fix was tuned on validation, but test is no longer a completely fresh check for this idea.
+- Some songs still swing between two chords (song 5 of test 2).
+- **Listening test 2:** `python -m p5a.listen2` writes `suggestions_2/`: 5 whole test songs, real / safe / loop 1 / structured, blinded, with rating buttons. Not rated yet.
 
 ## Next plan
 - Best when the normal key is available: `J_long+BiLSTM`. Best for singing alone: `J_key+BiLSTM_key` with the learned key finder.
 - For more variety, use `balance.adjust(q, 'freq', 0.3)` on the probabilities; training for it (R08) was no better.
-- Next ideas: run the listening test in `suggestions/`; train a model on loops or whole-song repeats, since pooling repeats helped; longer windows in the first stage or the `BiLSTM`; improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key).
+- Next ideas: run the listening test in `suggestions/`; train a model on loops or whole-song repeats, since pooling repeats helped; longer windows are now settled (R10: no gain in the mix); improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key).
 - `J_long` and `J_key` need only `J_ft`'s first stage. More songs have not helped in five runs, so rebuild only now and then.
 - Chord timing in the labels is settled (R04: no change). Next after R05: whole-song context or melody-only keys. Dropping old Jamendo is still untested.
 - **Function model, now planned for R07 (Pasan's idea, 27 Dec; see "Function-level model" below):** train a function-only model (`FuncOnly`) with whole-song context if feasible, and refresh `BiLSTM`. It has to beat the function obtained by summing the numeral mix's probabilities, on validation.
