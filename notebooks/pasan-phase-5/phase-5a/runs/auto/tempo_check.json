@@ -1,0 +1,418 @@
+{
+ "human chords (Hooktheory sections)": {
+  "under 80": {
+   "songs": 1424,
+   "per_bar": 1.403,
+   "per_10s": 4.049,
+   "b1": 0.656,
+   "b3": 0.256,
+   "u2": 0.959,
+   "u4": 0.776,
+   "u8": 0.506
+  },
+  "80-100": {
+   "songs": 2325,
+   "per_bar": 1.282,
+   "per_10s": 4.825,
+   "b1": 0.692,
+   "b3": 0.228,
+   "u2": 0.967,
+   "u4": 0.807,
+   "u8": 0.539
+  },
+  "100-120": {
+   "songs": 2777,
+   "per_bar": 1.175,
+   "per_10s": 5.407,
+   "b1": 0.721,
+   "b3": 0.205,
+   "u2": 0.972,
+   "u4": 0.837,
+   "u8": 0.579
+  },
+  "120-140": {
+   "songs": 4404,
+   "per_bar": 1.066,
+   "per_10s": 5.712,
+   "b1": 0.757,
+   "b3": 0.17,
+   "u2": 0.974,
+   "u4": 0.869,
+   "u8": 0.608
+  },
+  "over 140": {
+   "songs": 4410,
+   "per_bar": 0.934,
+   "per_10s": 7.193,
+   "b1": 0.793,
+   "b3": 0.131,
+   "u2": 0.977,
+   "u4": 0.906,
+   "u8": 0.664
+  },
+  "all": {
+   "songs": 15340,
+   "per_bar": 1.112,
+   "per_10s": 5.794,
+   "b1": 0.742,
+   "b3": 0.182,
+   "u2": 0.972,
+   "u4": 0.856,
+   "u8": 0.599
+  },
+  "rank correlation tempo / per_bar": -0.282,
+  "rank correlation tempo / per_10s": 0.254,
+  "rank correlation tempo / u2": 0.05,
+  "rank correlation tempo / u4": 0.221
+ },
+ "extracted songs": {
+  "under 80": {
+   "songs": 716,
+   "per_bar": 1.336,
+   "per_10s": 3.908,
+   "b1": 0.595,
+   "b3": 0.252,
+   "u2": 0.942,
+   "u4": 0.784,
+   "u8": 0.567
+  },
+  "80-100": {
+   "songs": 694,
+   "per_bar": 1.116,
+   "per_10s": 4.145,
+   "b1": 0.654,
+   "b3": 0.207,
+   "u2": 0.956,
+   "u4": 0.84,
+   "u8": 0.616
+  },
+  "100-120": {
+   "songs": 590,
+   "per_bar": 0.943,
+   "per_10s": 4.218,
+   "b1": 0.729,
+   "b3": 0.164,
+   "u2": 0.972,
+   "u4": 0.884,
+   "u8": 0.651
+  },
+  "120-140": {
+   "songs": 650,
+   "per_bar": 0.82,
+   "per_10s": 4.336,
+   "b1": 0.725,
+   "b3": 0.147,
+   "u2": 0.972,
+   "u4": 0.905,
+   "u8": 0.694
+  },
+  "over 140": {
+   "songs": 171,
+   "per_bar": 0.769,
+   "per_10s": 4.83,
+   "b1": 0.758,
+   "b3": 0.122,
+   "u2": 0.975,
+   "u4": 0.925,
+   "u8": 0.691
+  },
+  "all": {
+   "songs": 2821,
+   "per_bar": 1.046,
+   "per_10s": 4.186,
+   "b1": 0.677,
+   "b3": 0.19,
+   "u2": 0.96,
+   "u4": 0.855,
+   "u8": 0.634
+  },
+  "rank correlation tempo / per_bar": -0.369,
+  "rank correlation tempo / per_10s": 0.096,
+  "rank correlation tempo / u2": 0.156,
+  "rank correlation tempo / u4": 0.321
+ },
+ "normal key, val": {
+  "under 80": {
+   "songs": 61,
+   "1 beats": 38.67,
+   "2 beats": 38.74,
+   "4 beats": 37.29,
+   "8 beats": 34.4
+  },
+  "80-100": {
+   "songs": 56,
+   "1 beats": 39.66,
+   "2 beats": 39.6,
+   "4 beats": 39.38,
+   "8 beats": 35.43
+  },
+  "100-120": {
+   "songs": 44,
+   "1 beats": 39.54,
+   "2 beats": 39.65,
+   "4 beats": 39.25,
+   "8 beats": 34.1
+  },
+  "120-140": {
+   "songs": 39,
+   "1 beats": 37.45,
+   "2 beats": 37.37,
+   "4 beats": 36.7,
+   "8 beats": 33.66
+  },
+  "over 140": {
+   "songs": 9,
+   "1 beats": 31.71,
+   "2 beats": 32.01,
+   "4 beats": 31.78,
+   "8 beats": 30.7
+  },
+  "all": {
+   "songs": 209,
+   "1 beats": 38.38,
+   "2 beats": 38.41,
+   "4 beats": 37.75,
+   "8 beats": 34.18,
+   "2 minus 1": [
+    -0.07,
+    0.12
+   ],
+   "4 minus 1": [
+    -1.04,
+    -0.26
+   ],
+   "8 minus 1": [
+    -5.39,
+    -3.0
+   ]
+  },
+  "unit by tempo (chosen on validation)": {
+   "units": {
+    "under 80": 2,
+    "80-100": 1,
+    "100-120": 2,
+    "120-140": 1,
+    "over 140": 2
+   },
+   "exact": 38.44,
+   "minus_beats": [
+    -0.0,
+    0.13
+   ]
+  },
+  "best unit per song, if it were known": 39.99
+ },
+ "normal key, test": {
+  "under 80": {
+   "songs": 52,
+   "1 beats": 32.75,
+   "2 beats": 32.98,
+   "4 beats": 31.61,
+   "8 beats": 28.86
+  },
+  "80-100": {
+   "songs": 49,
+   "1 beats": 34.06,
+   "2 beats": 34.01,
+   "4 beats": 33.13,
+   "8 beats": 31.08
+  },
+  "100-120": {
+   "songs": 48,
+   "1 beats": 35.42,
+   "2 beats": 35.6,
+   "4 beats": 35.29,
+   "8 beats": 33.67
+  },
+  "120-140": {
+   "songs": 50,
+   "1 beats": 37.92,
+   "2 beats": 37.92,
+   "4 beats": 37.98,
+   "8 beats": 35.79
+  },
+  "over 140": {
+   "songs": 15,
+   "1 beats": 36.36,
+   "2 beats": 36.46,
+   "4 beats": 36.86,
+   "8 beats": 31.68
+  },
+  "all": {
+   "songs": 214,
+   "1 beats": 35.32,
+   "2 beats": 35.41,
+   "4 beats": 34.93,
+   "8 beats": 32.46,
+   "2 minus 1": [
+    0.0,
+    0.18
+   ],
+   "4 minus 1": [
+    -0.73,
+    -0.06
+   ],
+   "8 minus 1": [
+    -3.71,
+    -2.03
+   ]
+  },
+  "unit by tempo (chosen on validation)": {
+   "units": {
+    "under 80": 2,
+    "80-100": 1,
+    "100-120": 2,
+    "120-140": 1,
+    "over 140": 2
+   },
+   "exact": 35.42,
+   "minus_beats": [
+    0.04,
+    0.17
+   ]
+  },
+  "best unit per song, if it were known": 36.7
+ },
+ "singing only, val": {
+  "under 80": {
+   "songs": 61,
+   "1 beats": 36.73,
+   "2 beats": 36.79,
+   "4 beats": 35.5,
+   "8 beats": 32.63
+  },
+  "80-100": {
+   "songs": 56,
+   "1 beats": 34.59,
+   "2 beats": 34.36,
+   "4 beats": 34.05,
+   "8 beats": 30.6
+  },
+  "100-120": {
+   "songs": 44,
+   "1 beats": 37.73,
+   "2 beats": 37.74,
+   "4 beats": 38.03,
+   "8 beats": 33.0
+  },
+  "120-140": {
+   "songs": 39,
+   "1 beats": 33.29,
+   "2 beats": 33.34,
+   "4 beats": 32.65,
+   "8 beats": 29.54
+  },
+  "over 140": {
+   "songs": 9,
+   "1 beats": 29.75,
+   "2 beats": 29.57,
+   "4 beats": 30.08,
+   "8 beats": 28.84
+  },
+  "all": {
+   "songs": 209,
+   "1 beats": 35.19,
+   "2 beats": 35.16,
+   "4 beats": 34.71,
+   "8 beats": 31.26,
+   "2 minus 1": [
+    -0.13,
+    0.07
+   ],
+   "4 minus 1": [
+    -0.87,
+    -0.11
+   ],
+   "8 minus 1": [
+    -5.06,
+    -2.76
+   ]
+  },
+  "unit by tempo (chosen on validation)": {
+   "units": {
+    "under 80": 2,
+    "80-100": 1,
+    "100-120": 4,
+    "120-140": 2,
+    "over 140": 4
+   },
+   "exact": 35.3,
+   "minus_beats": [
+    -0.07,
+    0.3
+   ]
+  },
+  "best unit per song, if it were known": 36.87
+ },
+ "singing only, test": {
+  "under 80": {
+   "songs": 52,
+   "1 beats": 28.94,
+   "2 beats": 28.86,
+   "4 beats": 27.77,
+   "8 beats": 24.45
+  },
+  "80-100": {
+   "songs": 49,
+   "1 beats": 31.7,
+   "2 beats": 31.82,
+   "4 beats": 30.83,
+   "8 beats": 28.13
+  },
+  "100-120": {
+   "songs": 48,
+   "1 beats": 34.0,
+   "2 beats": 34.12,
+   "4 beats": 33.79,
+   "8 beats": 32.88
+  },
+  "120-140": {
+   "songs": 50,
+   "1 beats": 35.33,
+   "2 beats": 35.27,
+   "4 beats": 35.13,
+   "8 beats": 32.6
+  },
+  "over 140": {
+   "songs": 15,
+   "1 beats": 35.63,
+   "2 beats": 35.71,
+   "4 beats": 35.86,
+   "8 beats": 31.83
+  },
+  "all": {
+   "songs": 214,
+   "1 beats": 33.0,
+   "2 beats": 33.03,
+   "4 beats": 32.51,
+   "8 beats": 29.98,
+   "2 minus 1": [
+    -0.06,
+    0.12
+   ],
+   "4 minus 1": [
+    -0.77,
+    -0.22
+   ],
+   "8 minus 1": [
+    -3.85,
+    -2.23
+   ]
+  },
+  "unit by tempo (chosen on validation)": {
+   "units": {
+    "under 80": 2,
+    "80-100": 1,
+    "100-120": 4,
+    "120-140": 2,
+    "over 140": 4
+   },
+   "exact": 32.95,
+   "minus_beats": [
+    -0.2,
+    0.08
+   ]
+  },
+  "best unit per song, if it were known": 34.06
+ }
+}

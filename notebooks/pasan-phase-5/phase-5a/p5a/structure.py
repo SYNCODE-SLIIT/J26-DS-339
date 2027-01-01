@@ -20,7 +20,7 @@ from . import suggest as sg
 from .balance import FREQ
 from .config import ROOT, RUNS
 from .metrics import bootstrap
-from .suggest import load, moves, path
+from .suggest import load, moves
 from .theory_check import CT
 
 SCFG = ROOT / "auto_structure.json"
@@ -67,10 +67,28 @@ def groups(D, th):
     return [g for g in G if len(g) > 1]
 
 
-def structured(q, X, pos, th, tau, lam, mid, cap):
+def route(h, first, lam, mid, turn):
+    """Best path over half bars. Any chord change costs `turn` (negative = encouraged, but only for a new root,
+    or E and Em would take turns), one on beat 3 costs `mid` more."""
+    root = np.arange(84) // 7
+    move = lam * sg.W - np.where(root[:, None] == root, max(turn, 0), turn) * ~np.eye(84, dtype=bool)
+    late = mid * ~np.eye(84, dtype=bool)
+    v, back = h[0], []
+    for t in range(1, len(h)):
+        a = v[:, None] + (move if first[t] else move - late)
+        i = a.argmax(0)
+        back.append(i)
+        v = a[i, np.arange(84)] + h[t]
+    x = [v.argmax()]
+    for i in back[::-1]:
+        x.append(i[x[-1]])
+    return np.array(x[::-1])
+
+
+def structured(q, X, pos, th, tau, lam, mid, cap, turn=0.0, D=None):
     s = np.log(q + 1e-9) - tau * np.log(FREQ)
     B = bars(pos)
-    G = [B[g] for g in groups(similar(X, B), th)]
+    G = [B[g] for g in groups(similar(X, B) if D is None else D, th)]
     for g in G:
         m = np.mean([s[a:a + 4] for a in g], 0)
         for a in g:
@@ -82,7 +100,7 @@ def structured(q, X, pos, th, tau, lam, mid, cap):
 
     def decode(pen):
         g = h - size[:, None] * pen
-        p = np.repeat(path(g, pos[st], lam, mid), size)
+        p = np.repeat(route(g, pos[st] == 0, lam, mid, turn), size)
         r = s - pen
         for b in G:
             C = np.array([p[a:a + 4] for a in b])
@@ -157,9 +175,10 @@ if __name__ == "__main__":
             print("th, tau, lam, mid, cap =", GRID[i], T[i])
         print("best exact", max((o["exact"], g) for o, g in zip(T, GRID)))
         a, b = min(ok, key=lambda i: (T[i]["one_chord_songs"], -T[i]["exact"])), max(range(len(T)), key=lambda i: T[i]["exact"])
-        SCFG.write_text(json.dumps(dict(structured=GRID[a], most_exact=GRID[b])))
+        old = json.loads(SCFG.read_text()) if SCFG.exists() else {}  # keeps the settings of p5a.tempo_structure
+        SCFG.write_text(json.dumps({**old, "structured": GRID[a], "most_exact": GRID[b]}))
     else:
-        c, out = json.loads(SCFG.read_text()), {}
+        c, out = {k: v for k, v in json.loads(SCFG.read_text()).items() if k in ("structured", "most_exact")}, {}
         for t in ("val", "test"):
             R = run(t, [tuple(g) for g in c.values()])
             out[t] = dict(safe=table(R[0]), real=table(R[1]), **{n: table(r, R[0]) for n, r in zip(c, R[2:])})

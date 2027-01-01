@@ -16,7 +16,7 @@ A run happens every 6 hours while the Claude session is open.
 |---|---|
 | Latest finished run | R10 (R07 to R10 use the R06 data; R07 to R09 files are under `runs/auto/R06`, R10 under `runs/auto/R10`; no notebooks) |
 | Three suggestions per song | `loopfit.three`: safe version + two fitted four-bar loops (R09); listening examples in `suggestions/` |
-| Plan approved by Pasan | R10 done, target missed. R11, R12, R13 not started: report to Pasan after each run |
+| Plan approved by Pasan | R10 done, target missed. R11, R12, R13 not started. New order proposed on 1 Jan 2027 (see "Next plan"), waiting for his yes |
 | Schedule | The 6-hour recurring job was cancelled by Pasan on 28 Dec. Runs now happen only when asked |
 | Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
 | Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
@@ -253,9 +253,88 @@ Pasan approved a plan of four runs (R10 to R13), one at a time. Baseline for all
 - Structured minus safe: -1.38 to +0.47 / -1.82 to -0.29. Most exact minus safe: +0.17 to +1.43 / -0.06 to +0.77.
 - **A first version was replaced after its test scores and test chord sheets had been seen:** it often swung between two chords inside every bar (same two chords as the bar before in 8.4% of validation bars, real 2.3%, now 2.4%). The fix was tuned on validation, but test is no longer a completely fresh check for this idea.
 - Some songs still swing between two chords (song 5 of test 2).
-- **Listening test 2:** `python -m p5a.listen2` writes `suggestions_2/`: 5 whole test songs, real / safe / loop 1 / structured, blinded, with rating buttons. Not rated yet.
+- **Listening test 2:** `python -m p5a.listen2` writes `suggestions_2/`: 5 whole test songs, real / safe / loop 1 / structured, blinded, with rating buttons. Rated on 1 Jan 2027, see below.
+
+### Listening test 2, tempo and melody quality (1 Jan 2027, no training; asked for by Pasan)
+**Ratings** (one listener, whole songs, button scores). He asked to ignore songs 3 and 5 because their melodies are bad.
+
+| Song | Structured | Real | Safe | Loop 1 |
+|---|---|---|---|---|
+| 1 | 4 | 3 (he wrote 3.5) | 4 | 2 |
+| 2 | 4 | 4 | 2 | 1 |
+| 4 | 3 (he wrote 3.5) | 3 | 3 | 2 |
+| **Average 1, 2, 4** | **3.67** | 3.33 | 3.0 | 1.67 |
+| Average of all five | 3.2 | 3.0 | 2.4 | 1.8 |
+
+- Structured is never below safe or loop 1. Loop 1 won the short clips of test 1 but is last on whole songs: fixed loops are not worth building on. Three songs and one listener: a direction, not proof.
+
+**Chord speed and tempo** (`python -m p5a.tempo_check`, `runs/auto/tempo_check.json`), 4/4 songs. Pasan's idea: fast songs change chords less often per beat.
+
+| Tempo | Human: changes per bar | Human: beats kept with one chord per half bar / bar | Extracted: changes per bar |
+|---|---|---|---|
+| under 80 | 1.40 | 96 / 78% | 1.34 |
+| 80-100 | 1.28 | 97 / 81% | 1.12 |
+| 100-120 | 1.18 | 97 / 84% | 0.94 |
+| 120-140 | 1.07 | 97 / 87% | 0.82 |
+| over 140 | 0.93 | 98 / 91% | 0.77 |
+
+- True on average in both sets (15,340 human sections, 2,821 songs), but tempo alone is a weak guide for one song: rank correlation with changes per bar -0.28 / -0.37.
+- **The models do not know the tempo** (not an input) and do not follow it. Validation, slow to fast: real 1.29, 1.08, 0.93, 0.94, 0.79 changes per bar; safe 0.83, 0.68, 0.77, 0.73, 0.72. So they change too rarely mostly in slow songs.
+- **Merging saved predictions:** one chord per half bar costs nothing (38.41 / 35.41% against 38.38 / 35.32% per beat), per bar -0.6 / -0.4, per two bars -4.2 / -2.9. Choosing the unit by tempo gives +0.06 / +0.10: nothing useful. Knowing the best unit for each song would give only +1.6 / +1.4.
+- So the half bar is enough at every tempo, slow songs included. A model that works in half bars has not been trained yet.
+
+**Melody quality by genre** (`python -m p5a.melody_check`, then `report`; all 7,297 extracted songs, 7,171 with 30+ sung notes). Six signs: the two pitch extractors disagree, jumps, zigzags, very short notes, notes outside the scale, off-pitch notes. Poor = worst fifth of all songs.
+
+| Genre | Poor | Rap, rough or hardly sung (tags) |
+|---|---|---|
+| Metal | 60% | 71% |
+| Hip-Hop | 41% | 42% |
+| Blues | 23% | 28% |
+| R&B & Soul | 23% | 17% |
+| Dance & Electronic | 20% | 54% |
+| Reggae | 17% | 27% |
+| Christian & Gospel | 15% | 23% |
+| Jazz | 15% | 31% |
+| Latin | 15% | 15% |
+| Rock | 14% | 16% |
+| Country | 12% | 11% |
+| Folk & Acoustic | 11% | 12% |
+| Indie & Alternative | 7% | 12% |
+| Pop | 5% | 11% |
+
+- **Check against human melodies** (142 songs also in Hooktheory): rank correlation -0.41 (-0.54 to -0.28). Agreement with the human melody 77 / 70 / 57% from the best to the worst third. Good for genre averages, not for single songs: it did not flag song 3 of test 2 (rank 54 of 100) and ranks song 5 at 77.
+- Blues and Hip-Hop are partly marked down for their style (notes outside the major scale), not only for extraction mistakes.
+- **Melody quality does not explain accuracy** on the 423 validation and test songs with a score: rank correlation 0.00; exact 35.9, 37.5, 37.6, 36.1, 36.9% from the best to the worst fifth (only 17 songs in the worst, because the quality rules already remove most of them).
+- Jazz melodies are fine, but 874 of 1,464 jazz songs were skipped for too little singing.
+
+### Structured version that follows the tempo (1 Jan 2027, no training; step 1 of the plan)
+`python -m p5a.tempo_structure tune|score`, singing only, settings in `auto_structure.json`. Changing chord costs `a + b * log2(tempo / 110)`; `a` below 0 encourages changes, `b` = 0 ignores the tempo. Rule fixed before tuning: at most 0.5 points below the structured version on validation, no more beat-3 changes and two-chord swings than real songs, then changes per bar closest to real in the five tempo groups.
+
+| Validation / test | Exact | One chord on over half | Changes per bar | Under 80 BPM | Over 140 BPM | Average gap to real rate |
+|---|---|---|---|---|---|---|
+| Structured | 34.74 / 31.97% | 54 / 56% | 0.75 / 0.75 | 0.84 / 0.82 | 0.65 / 0.68 | 0.27 / 0.29 |
+| **More changes, ignores tempo** (`more_changes_no_tempo`) | 34.67 / 31.84% | 47 / 45% | 0.96 / 0.96 | 1.07 / 1.03 | 0.86 / 0.92 | 0.09 / 0.19 |
+| Follows tempo (`tempo_aware`) | 34.34 / 31.72% | 46 / 44% | 0.94 / 0.92 | 1.11 / 1.06 | 0.76 / 0.83 | 0.09 / 0.17 |
+| Follows the tempo of another song | 34.30 / 31.79% | 46 / 45% | 0.94 / 0.93 | 1.06 / 1.00 | 0.84 / 0.91 | 0.09 / 0.19 |
+| Real | 100% | 20 / 19% | 1.04 / 1.05 | 1.29 / 1.42 | 0.79 / 0.70 | 0 |
+
+- **Encouraging changes helps, tempo does not add to it.** Ignoring the tempo, or using another song's, is about as close to real songs. `tempo_aware` passes the rule, but the simpler version does the same job, so **`more_changes_no_tempo` is the new version for listening**.
+- Against structured: exact -0.59 to +0.50 / -0.63 to +0.36, so no clear loss. Slow songs still change too rarely.
+- Four bars in a row with 3+ chords: 55% of places (structured 47%, real 76%). Two chords taking turns bar by bar: 15% (structured 8%, real 12.5%, loop 1 57%). Both on validation.
+- Change F1 rises from 59.5 to 66.6 on validation, but part of that comes simply from changing more often on beat 1.
+- **Not a completely fresh test:** the first grid let through only 7 of 128 settings and was widened. After the first test scores, the chord sheets showed E and Em taking turns (song 2 of test 2), so the bonus now counts only for a new root. Chosen settings and results hardly changed.
+- Nobody has listened to it yet.
 
 ## Next plan
+**Proposed order (1 Jan 2027), waiting for Pasan's yes. Report after each.**
+1. **(Done 1 Jan: more changes helps, tempo adds nothing)** **Tempo-aware structured version, no training.** Cost of changing chord depends on tempo, set on validation so that changes per bar follow real songs in each tempo group. Keep it if changes per bar are closer to real in the slow groups and exact accuracy falls by at most 0.5 on validation.
+2. **R12, widened: half-bar model that knows tempo and repeats.** From `J_long`, scored per beat as before: (a) one prediction per half bar, (b) the same plus where the melody repeats. Tempo as an input only as a cheap extra (c), since following it added nothing in step 1. Success: at least +0.5 on validation over `J_long` with the interval above 0 and test not worse. Also report one-chord songs and changes per bar by tempo.
+3. **R13, widened: does more or cleaner data help?** Same model on (a) all songs extracted now, (b) without the worst fifth by melody, (c) without the same number of random songs. (b) against (c) answers the genre question, (a) against R06 answers whether to keep extracting. Success: +0.3 with the interval above 0. Earlier R13 ideas (old Jamendo, chords that fit the melody poorly) come after.
+4. **Listening test 3:** real, safe, `more_changes_no_tempo` and the R12 winner; 8 whole unfamiliar songs whose melody Pasan accepts by ear first; 5 to 10 listeners.
+5. R11 (function output) after these.
+- **Extraction:** more songs have not helped in five runs, so pause it until R13, or limit it to Pop, Indie, Folk, Country, Rock, Latin and Christian. Keep the finished songs of every genre: genre conditioning needs them. `run.py` has no genre option yet and its folder is read-only for these runs, so ask Pasan before adding one.
+
+Earlier notes:
 - Best when the normal key is available: `J_long+BiLSTM`. Best for singing alone: `J_key+BiLSTM_key` with the learned key finder.
 - For more variety, use `balance.adjust(q, 'freq', 0.3)` on the probabilities; training for it (R08) was no better.
 - Next ideas: run the listening test in `suggestions/`; train a model on loops or whole-song repeats, since pooling repeats helped; longer windows are now settled (R10: no gain in the mix); improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key).
