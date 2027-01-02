@@ -3,3 +3,4 @@ checkpoints/
 runs/*.npz
 __pycache__/
 .ipynb_checkpoints/
+suggestions_3/*.html

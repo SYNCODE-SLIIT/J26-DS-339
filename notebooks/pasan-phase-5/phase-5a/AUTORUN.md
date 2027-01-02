@@ -14,9 +14,9 @@ A run happens every 6 hours while the Claude session is open.
 ## Current state
 | | |
 |---|---|
-| Latest finished run | R10 (R07 to R10 use the R06 data; R07 to R09 files are under `runs/auto/R06`, R10 under `runs/auto/R10`; no notebooks) |
+| Latest finished run | R13 (files under `runs/auto/R13`, new data build; R12 under `runs/auto/R12`, R06 data). Earlier: R10 (R07 to R10 use the R06 data; R07 to R09 files are under `runs/auto/R06`, R10 under `runs/auto/R10`; no notebooks) |
 | Three suggestions per song | `loopfit.three`: safe version + two fitted four-bar loops (R09); listening examples in `suggestions/` |
-| Plan approved by Pasan | R10 done, target missed. R11, R12, R13 not started. New order proposed on 1 Jan 2027 (see "Next plan"), waiting for his yes |
+| Plan approved by Pasan | R10 done, target missed. Tempo-aware structured version done. R12 done on 1 Jan 2027, target missed. R13 done on 1 Jan 2027: neither more nor cleaner songs helped. **Listening test 3 built on 2 Jan 2027, waiting for 5 to 10 listeners.** R11 not approved yet |
 | Schedule | The 6-hour recurring job was cancelled by Pasan on 28 Dec. Runs now happen only when asked |
 | Best single model | `J_long` (R06: validation 37.08%, test 34.25%, mean of 3 seeds) |
 | Best prediction | `J_long+BiLSTM` (R06): both seed averages averaged, 6 trained models, validation 38.38%, test 35.32% |
@@ -325,20 +325,99 @@ Pasan approved a plan of four runs (R10 to R13), one at a time. Baseline for all
 - **Not a completely fresh test:** the first grid let through only 7 of 128 settings and was widened. After the first test scores, the chord sheets showed E and Em taking turns (song 2 of test 2), so the bonus now counts only for a new root. Chosen settings and results hardly changed.
 - Nobody has listened to it yet.
 
+### R12: half-bar model (1 Jan 2027): target missed
+Same songs as R06 (no new build), second stage only, from `J_ft`'s saved R06 first stage (linked in `checkpoints/auto/R12`), 3 seeds each. New layers start at zero, so every variant starts from the same model. Code: `p5a/halfbar.py`.
+- `J_half`: all beats of a half bar share one prediction. In training a half bar's chord is given completely or not at all.
+- `J_half_rep`: the same, and each bar also sees the average of the bars that repeat its melody (rule of `p5a.structure`, cosine 0.7, at least four bars apart). About a third of the beats have a repeat within the 256-beat window (16 validation songs).
+- `J_half_tempo`: `J_half` plus the tempo (`store/bpm.json`).
+- **Rule, fixed before training:** seed average at least +0.5 points on validation over `J_long` (37.72 / 34.89%), interval above 0, test not worse. `_rep` and `_tempo` are also compared with `J_half`.
+- Controls: `J_long` merged to half bars without training (+0.05 / +0.06, so that alone is not a gain); `J_half_rep` with its repeats linked to wrong bars.
+- Run: `FAST=1 ./auto_train.sh R12 6 J_half J_half_rep J_half_tempo`, then `python -m p5a.auto test R12 J_half J_half_rep J_half_tempo`, then `python -m p5a.r12_report`. Took about 45 minutes with extraction off.
+
+| Seeds averaged | Validation | Minus `J_long` | Test | Minus `J_long` |
+|---|---|---|---|---|
+| `J_long` (R06) | 37.72% | | 34.89% | |
+| `J_half` | 37.80% | +0.08 (-0.40 to +0.60) | 34.84% | -0.05 (-0.44 to +0.31) |
+| `J_half_rep` | 38.43% | +0.71 (+0.02 to +1.46) | 34.76% | -0.13 (-0.69 to +0.45) |
+| `J_half_tempo` | 38.32% | +0.60 (0.00 to +1.20) | 34.55% | -0.34 (-0.81 to +0.12) |
+| `J_half_rep`, wrong repeats | 37.69% | -0.03 | 34.58% | -0.32 |
+| `J_long+BiLSTM` (best) | 38.38% | | 35.32% | |
+| `J_half_rep+BiLSTM` | 38.77% | +0.39 (0.00 to +0.75) over the best mix | 35.49% | +0.18 (-0.12 to +0.47) |
+
+- **No model passes the rule.** `J_half_rep` meets the validation part, but its test score is 0.13 lower. `J_long+BiLSTM` stays the best.
+- **The validation gain is fragile.** Single seeds average 37.21% against 37.08% for `J_long` (+0.13), and 33.89 against 34.25% on test. Most of the +0.71 appears only when the seeds are averaged. Three models were compared, which also makes a lucky result likelier.
+- **Repeats are used a little:** linked to wrong bars the same models lose 0.74 on validation and 0.18 on test (no interval computed).
+- **Half bars alone** change nothing in accuracy, but chord changes are placed better (change F1 49.3 to 54.5 on validation, 46.1 to 50.4 on test). Merging `J_long` without training already gives 53.1 / 49.2.
+- **Tempo:** no gain on test, and the models still do not change more often in slow songs (0.76 per bar under 80 BPM, real 1.29).
+- **One chord over half the song** hardly moves (72% to 70% on validation, real 20%).
+- **Lead, not a result:** with the key from the melody alone (old finder), `J_half_rep+BiLSTM` beats `J_long+BiLSTM` by +0.53 (0.13 to 0.91) on validation and +0.45 (0.16 to 0.75) on test. This was not the rule and is one of many comparisons. It is not the best singing-only setup (35.19 / 33.00%); testing it properly needs `J_half_rep` trained like `J_key`.
+
+### R13: more songs or cleaner songs? (1 Jan 2027: neither helped)
+New build with all 7,297 extracted songs: 6,311 for training (R06: 2,637). Validation and test inputs, labels and scored beats are identical to R06. The R06 data is kept in `data/auto/store_R06` and `songs_R06.pkl`; older models that need `key_shift.npy` or `bpm.json` must use it or make those files again. Code: `p5a/r13.py`.
+
+Same model for all three, 3 seeds each: `J_ft`'s first stage, then `J_long`'s second stage. Epochs are as long as in R06 (20,000 and 7,734 windows), so only the songs differ, not the amount of training.
+
+| Version | New songs, stage 1 | New songs, stage 2 | Windows, stage 2 |
+|---|---|---|---|
+| `J_all` | 6,213 | 4,104 | 76,504 |
+| `J_clean`: without the worst fifth by melody | 4,974 | 3,283 | 61,227 |
+| `J_random`: without as many random songs, another draw per seed | 4,974 | 3,283 | about 61,250 |
+
+- The worst fifth is taken among the songs used in each stage. The quality rules already drop most poor melodies: only 9% of the stage 2 songs belong to the worst fifth of all songs.
+- **Rules, fixed before training** (validation, three seeds averaged): at least +0.3 points and the interval above 0. More songs: `J_all` against R06 `J_long`. Cleaner songs: `J_clean` against `J_random`. To become the new best model, test must not be worse either.
+- Limit: equal training length could hide a gain that needs longer training.
+- Run: `FAST=1 ./auto_train.sh R13 6 J_all J_clean J_random`, then `python -m p5a.auto test R13 NAME` for each, then `python -m p5a.r13 report`.
+
+Results (three seeds averaged; intervals are 95%, over songs):
+
+| Model | Validation | Test | Validation, with `BiLSTM` | Test, with `BiLSTM` |
+|---|---|---|---|---|
+| `J_long` (R06, 1,667 songs in stage 2) | 37.72 | 34.89 | 38.38 | 35.32 |
+| `J_all` | 37.53 | 34.49 | 38.45 | 35.31 |
+| `J_clean` | 37.82 | 34.56 | 38.47 | 35.46 |
+| `J_random` | 37.60 | 35.15 | 38.31 | 35.52 |
+
+| Question | Validation | Test | Rule met |
+|---|---|---|---|
+| More songs: `J_all` minus R06 `J_long` | -0.19 (-0.82 to 0.36) | -0.40 (-1.00 to 0.16) | No |
+| Cleaner songs: `J_clean` minus `J_random` | +0.22 (-0.32 to 0.76) | -0.59 (-1.25 to 0.04) | No |
+
+- **Best model unchanged:** R06 `J_long+BiLSTM`, 38.38 / 35.32. The mixes above differ from it by at most 0.09 on validation, with every interval across 0.
+- **Single seeds, validation:** `J_long` 37.29, 37.06, 36.87; `J_all` 36.77, 37.35, 36.67; `J_clean` 36.56, 37.30, 36.72; `J_random` 36.83, 36.73, 37.05. The seeds differ more than the versions do.
+- **Genres:** songs in Pop, Indie, Folk, Country, Rock, Latin and Christian score higher with every version (about 39 against 35 on validation, 38.5 against 30 on test). `J_clean` against `J_random` in those genres: 39.42 against 39.00 on validation, 38.52 against 38.53 on test. R13 did not train on those genres alone.
+- **Limit still open:** the first stage was best at epoch 11 to 14 of at most 14 in all nine trainings (12 to 14 in R06), so it may have stopped early. This run cannot say whether more songs help with longer training.
+- The accuracies and both differences were recomputed with separate code and match.
+
+### Listening test 3: does the version with more chord changes sound better? (built 2 Jan 2027, waiting for ratings)
+Code: `p5a/listen3.py`. Everything is in `suggestions_3/`.
+1. **Melody check (Pasan):** `melody_check.html`, 20 melodies without chords or titles. He marks each one good, bad or known, in order, and can stop at 8 good ones.
+2. **Build:** `python -m p5a.listen3 build 1 3 4 ...` with the numbers marked good uses the first 8 and writes `listening_test_3.html` (one file with the sound inside, about 31 MB), `answer_key.json` and `chord_sheets.md`.
+3. **Score:** save each listener's copied text in a file, then `python -m p5a.listen3 score FILE ...`.
+
+- **Candidates:** 20 drawn at random from 40 test songs: not used in tests 1 or 2, 4/4, 2 to 4.5 minutes, no rap / rough / hardly sung tag, melody rated better than the average extracted song, one per artist. How well a version did on a song was not looked at when choosing.
+- **Versions:** real, safe, new (`more_changes_no_tempo`, settings unchanged). Songs and versions come in another order for every listener. The page records how long each version was played and whether the listener knows the song.
+- **Rule, fixed before anyone listened:** new beats safe if the average difference is above 0 with its whole 95% interval (listeners and songs both redrawn), with at least 5 listeners other than Pasan. A song counts for a listener only if all three versions are rated and each was played for 20 s or more. Real against new is reported too. Pasan's ratings are shown apart, because he knows the method and chose the melodies.
+- **Limits:** only songs with clean melodies, so it says nothing about poor ones. The real chords come from the extraction, not from people.
+- Checked with a trial build, since deleted: the new version reproduces its logged test scores (31.84% exact, 0.96 changes per bar), the page was tried in the browser, and the scoring was tried on simulated listeners with and without a real difference.
+
+- **Built 2 Jan:** Pasan marked 19 of the 20 melodies good, 16 bad and none known. The test uses candidates 1 to 8, following the rule above. Do not build again once it has been sent: the ratings belong to this `answer_key.json`.
+- **Changes per bar on these 8 songs (average):** real 1.36, safe 0.92, new 0.98. New changes more than safe in 4 songs and less in 4, and has the same chord as safe on 73% of beats (52 to 87% per song). So here the test compares two mostly similar versions that differ in which chords and where, not clearly in how often they change, and a small difference may not show. Songs were not swapped for this, because that would mean choosing them by what the versions did.
+- **Checked on the final file:** all 32 players load, the 4 sounds of a song are equally long, and the chords heard in each of the 24 versions match the answer key.
+
 ## Next plan
 **Proposed order (1 Jan 2027), waiting for Pasan's yes. Report after each.**
 1. **(Done 1 Jan: more changes helps, tempo adds nothing)** **Tempo-aware structured version, no training.** Cost of changing chord depends on tempo, set on validation so that changes per bar follow real songs in each tempo group. Keep it if changes per bar are closer to real in the slow groups and exact accuracy falls by at most 0.5 on validation.
-2. **R12, widened: half-bar model that knows tempo and repeats.** From `J_long`, scored per beat as before: (a) one prediction per half bar, (b) the same plus where the melody repeats. Tempo as an input only as a cheap extra (c), since following it added nothing in step 1. Success: at least +0.5 on validation over `J_long` with the interval above 0 and test not worse. Also report one-chord songs and changes per bar by tempo.
-3. **R13, widened: does more or cleaner data help?** Same model on (a) all songs extracted now, (b) without the worst fifth by melody, (c) without the same number of random songs. (b) against (c) answers the genre question, (a) against R06 answers whether to keep extracting. Success: +0.3 with the interval above 0. Earlier R13 ideas (old Jamendo, chords that fit the melody poorly) come after.
-4. **Listening test 3:** real, safe, `more_changes_no_tempo` and the R12 winner; 8 whole unfamiliar songs whose melody Pasan accepts by ear first; 5 to 10 listeners.
+2. **(Done 1 Jan: target missed)** **R12, widened: half-bar model that knows tempo and repeats.** From `J_long`, scored per beat as before: (a) one prediction per half bar, (b) the same plus where the melody repeats. Tempo as an input only as a cheap extra (c), since following it added nothing in step 1. Success: at least +0.5 on validation over `J_long` with the interval above 0 and test not worse. Also report one-chord songs and changes per bar by tempo.
+3. **(Done 1 Jan: neither helped)** **R13, widened: does more or cleaner data help?** Same model on (a) all songs extracted now, (b) without the worst fifth by melody, (c) without the same number of random songs. (b) against (c) answers the genre question, (a) against R06 answers whether to keep extracting. Success: +0.3 with the interval above 0. Earlier R13 ideas (old Jamendo, chords that fit the melody poorly) come after.
+4. **(Built 2 Jan, waiting for listeners)** **Listening test 3:** real, safe, `more_changes_no_tempo` (R12 has no winner); 8 whole unfamiliar songs whose melody Pasan accepts by ear first; 5 to 10 listeners.
 5. R11 (function output) after these.
-- **Extraction:** more songs have not helped in five runs, so pause it until R13, or limit it to Pop, Indie, Folk, Country, Rock, Latin and Christian. Keep the finished songs of every genre: genre conditioning needs them. `run.py` has no genre option yet and its folder is read-only for these runs, so ask Pasan before adding one.
+- **Extraction:** R13 used 2.5 times as many songs in stage 2 and scored no better, so leave it paused. If it restarts, for example for genre conditioning, limit it to Pop, Indie, Folk, Country, Rock, Latin and Christian. Keep the finished songs of every genre: genre conditioning needs them. `run.py` has no genre option yet and its folder is read-only for these runs, so ask Pasan before adding one.
 
 Earlier notes:
 - Best when the normal key is available: `J_long+BiLSTM`. Best for singing alone: `J_key+BiLSTM_key` with the learned key finder.
 - For more variety, use `balance.adjust(q, 'freq', 0.3)` on the probabilities; training for it (R08) was no better.
 - Next ideas: run the listening test in `suggestions/`; train a model on loops or whole-song repeats, since pooling repeats helped; longer windows are now settled (R10: no gain in the mix); improve the key finder further (it is wrong for 16% of validation songs, and about 3 points separate the melody-only and normal key).
-- `J_long` and `J_key` need only `J_ft`'s first stage. More songs have not helped in five runs, so rebuild only now and then.
+- `J_long` and `J_key` need only `J_ft`'s first stage. More songs have not helped in six runs (R13 included), so rebuild only now and then.
 - Chord timing in the labels is settled (R04: no change). Next after R05: whole-song context or melody-only keys. Dropping old Jamendo is still untested.
 - **Function model, now planned for R07 (Pasan's idea, 27 Dec; see "Function-level model" below):** train a function-only model (`FuncOnly`) with whole-song context if feasible, and refresh `BiLSTM`. It has to beat the function obtained by summing the numeral mix's probabilities, on validation.
 - **One chord dominates too many predictions** (55% of validation songs, really 20%), and filtering songs hardly changed that. Dividing by chord frequency when predicting was tested in R06 (no accuracy gain); class weights as in Sun et al. 2020 are still open.

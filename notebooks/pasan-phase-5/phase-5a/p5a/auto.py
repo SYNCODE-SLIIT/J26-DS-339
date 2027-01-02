@@ -17,6 +17,7 @@ import torch
 
 from .config import CKPT, DATA, ROOT, RUNS, TRACKS
 from .dataset import Corpus, eval_mask, prepare, split_of, window_ok
+from .halfbar import HalfBar, add_tempo
 from .harmony import CHORD_TONES, FUNCTION
 from .keys import KeyModel
 from .models import BeatTransformer
@@ -200,7 +201,7 @@ def varied(y, off, src):
 class Store:
     """Memory-mapped training windows, so parallel runs share one copy of the arrays."""
 
-    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False, mel_key=0.0, cw=0.0):
+    def __init__(self, sources, level, only_first=False, new_share=0, L=64, labels="y", weights=None, variety=False, mel_key=0.0, cw=0.0, melody=None, pick=0):
         z = np.load(STORE / "index.npz")
         t = lambda k: torch.from_numpy(np.load(STORE / f"{k}.npy", mmap_mode="c"))
         self.X, self.y, self.pos, self.meter, self.L, self.rel = t("X"), t(labels), t("pos"), t("meter"), L, None
@@ -216,6 +217,13 @@ class Store:
             self.cw = c / (c * n).sum() * n.sum()
         if variety:
             w = w[varied(np.load(STORE / "y.npy", mmap_mode="r"), z["off"], src)[w[:, 1]]]
+        if melody:  # R13: leaves out the new songs with the worst melodies, or as many random ones
+            from .r13 import kept
+            i = src[w[:, 1]] == 0
+            m = np.unique(z["medium"][:, 1])
+            ok = np.ones(len(w), bool)
+            ok[i] = kept(w[i], melody, pick, m[src[m] == 0])
+            w = w[ok]
         k = src[w[:, 1]]
         new = w[(k == 0) & (z["first"][w[:, 1]] if only_first else True)]
         rest = w[np.isin(k, [s for s in sources if s != 0])]
@@ -410,12 +418,21 @@ MODELS = {
     # R10: the first stage also uses windows of up to 256 beats; then whole songs (J_full) or 256 beats (BiLSTM_long).
     "J_full": dict(long=256, whole=True),
     "BiLSTM_long": dict(cls=BiLSTM, long=256, L=256),
+    # R12: J_long with one prediction per half bar; then also told where the melody repeats, or the tempo (p5a.halfbar).
+    "J_half": dict(cls=HalfBar, L=256, joint="J_ft"),
+    "J_half_rep": dict(cls=HalfBar, args=dict(rep=True), L=256, joint="J_ft"),
+    "J_half_tempo": dict(cls=HalfBar, args=dict(tempo=True), L=256, joint="J_ft", tempo=True),
+    # R13: J_ft's first stage and J_long's second stage in one go, on all songs, without the worst melodies, without random songs (p5a.r13).
+    # Epochs of the second stage have as many windows as in R06, so more songs do not mean longer training.
+    "J_all": dict(L=256, per_epoch=7734),
+    "J_clean": dict(L=256, per_epoch=7734, data=dict(melody="clean")),
+    "J_random": dict(L=256, per_epoch=7734, data=dict(melody="random")),
 }
 
 
 def make(name):
     c = MODELS[name]
-    m = (c["cls"]() if "cls" in c else BeatTransformer(masked=True)).to(DEV)
+    m = (c["cls"](**c.get("args", {})) if "cls" in c else BeatTransformer(masked=True)).to(DEV)
     if "soft" in c:
         m.soft = soft_targets(c["soft"]).to(DEV)
     return m
@@ -437,6 +454,8 @@ def train(run, name, seed):
     for d in (CKPT, RUNS):
         (d / f"auto/{run}").mkdir(parents=True, exist_ok=True)
     first, extra = MODELS[name].get("only_first", False), MODELS[name].get("data", {})
+    if "melody" in extra:
+        extra = dict(extra, pick=seed)
     L, joint = MODELS[name].get("L", 64), MODELS[name].get("joint")
     va = corpus(evals()[MODELS[name].get("val", "val")], L)
     torch.manual_seed(seed)
@@ -444,6 +463,8 @@ def train(run, name, seed):
     if joint:
         c = torch.load(CKPT / f"auto/{run}/{joint}@s{seed}_joint.pt", weights_only=False)
         b = Store([0], "medium", first, L=L, **extra)
+        if MODELS[name].get("tempo"):
+            add_tempo(b), add_tempo(va, va.songs)
         k = L // 64  # as many beats and steps per epoch as with 64-beat windows
         _, _, r2, _, _ = fit(tag, b, va, m, epochs=14, patience=4, lr=2e-4, bs=64 // k, per_epoch=len(b) // k, seed=seed, init=c["model"], verbose=True)
         print("DONE", tag, f"tuned={r2['acc']:.4f} (ep {r2['epoch']}, {b.n_songs} songs)")
@@ -456,7 +477,7 @@ def train(run, name, seed):
         r1 = c["result"]
         m.load_state_dict(c["model"])
     else:
-        _, _, r1, _, _ = fit(tag + "_joint", a, corpus(evals()["val"], long) if long else va, m, epochs=14, patience=4, per_epoch=20000, seed=seed, verbose=True)
+        _, _, r1, _, _ = fit(tag + "_joint", a, corpus(evals()["val"], long or 64) if long or L > 64 else va, m, epochs=14, patience=4, per_epoch=20000, seed=seed, verbose=True)
     init, kw = {k: v.clone() for k, v in m.state_dict().items()}, {}
     if whole:
         b, va = Long([0], "medium", first, L=4096, whole=True, room=4096, **extra), corpus(evals()["val"], whole=True)
@@ -464,7 +485,8 @@ def train(run, name, seed):
         b = Store([0], "medium", first, L=long, **extra)
         kw = dict(bs=64 * 64 // long, per_epoch=len(b) * 64 // long)
     else:
-        b = Store([0], "medium", first, **extra)
+        b = Store([0], "medium", first, L=L, **extra)
+        kw = dict(bs=64 * 64 // L, per_epoch=MODELS[name].get("per_epoch", len(b) * 64 // L))
     _, _, r2, _, _ = fit(tag, b, va, m, epochs=14, patience=4, lr=2e-4, seed=seed, init=init, verbose=True, **kw)
     print("DONE", tag, f"joint={r1['acc']:.4f} (ep {r1['epoch']}, repeat {a.repeat}) tuned={r2['acc']:.4f} (ep {r2['epoch']}, {b.n_songs} songs)")
 
@@ -508,6 +530,8 @@ def test(run, names, mix_only=False):
             continue
         L, whole = MODELS[n].get("L", 64), MODELS[n].get("whole", False)
         Cn = C if L == 64 and not whole else {k: corpus(v, L, whole) for k, v in E.items()}
+        if MODELS[n].get("tempo"):
+            Cn = {k: add_tempo(c, c.songs) for k, c in Cn.items()}
         for p in files:
             m = make(n)
             m.load_state_dict(torch.load(p, weights_only=False)["model"])

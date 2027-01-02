@@ -33,7 +33,7 @@ def tone(f, d, parts, a=.01, r=.06):
     return x * np.minimum(1, t / a) * np.minimum(1, (d - t).clip(0) / r)
 
 
-def render(notes, chords, pos, beat, path, melody_only=False):
+def render(notes, chords, pos, beat, path, melody_only=False, rate=64000):
     x = np.zeros(int((len(chords) + 2) * beat * SR))
     def put(s, y):
         i = int(s * SR)
@@ -58,7 +58,7 @@ def render(notes, chords, pos, beat, path, melody_only=False):
     w = path.with_suffix(".wav")
     with wave.open(str(w), "wb") as h:
         h.setnchannels(1), h.setsampwidth(2), h.setframerate(SR), h.writeframes(x.tobytes())
-    subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "64000", str(w), str(path)], check=True)
+    subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", str(rate), str(w), str(path)], check=True)
     w.unlink()
 
 

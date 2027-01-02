@@ -139,6 +139,8 @@ class Corpus:
                  ok=ok, genre=self.genre[i])
         if self.rel is not None:
             b["notes"], b["note_ok"] = self.rel[0][idx], self.rel[1][idx]
+        if getattr(self, "tempo", None) is not None:
+            b["tempo"] = self.tempo[i]
         return b
 
 

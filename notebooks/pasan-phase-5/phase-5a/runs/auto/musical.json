@@ -1,0 +1,1126 @@
+{
+ "val": {
+  "real": {
+   "total": 100.0,
+   "groups": {
+    "fits the melody": 100.0,
+    "varied enough": 100.0,
+    "speed": 100.0,
+    "moves naturally": 100.0,
+    "repeats": 100.0,
+    "tonic, subdominant, dominant": 100.0
+   },
+   "measures": {
+    "exact": 1.0,
+    "same_if_relative": 1.0,
+    "same_function": 1.0,
+    "sung_notes_in_chord": 0.5294084740658458,
+    "consonance": 0.3688429185086866,
+    "melody_chord_distance": 1.2257688564553946,
+    "different_chords": 6.899521531100478,
+    "evenness": 1.4451120690871941,
+    "songs_not_stuck": 0.8038277511961722,
+    "changes_per_bar": 1.0457212090294605,
+    "changes_slow_songs": 1.1853421165877718,
+    "changes_fast_songs": 0.9076136669357008,
+    "jump_size": 1.2495448242843266,
+    "moves_by_fourth_or_fifth": 0.41947679736569304,
+    "changes_on_strong_beats": 0.9012134886273553,
+    "repeated_melody_same_chords": 0.9102639296187683,
+    "pattern_returns": 0.8545070752873114,
+    "full_cadences": 1.4563491434638607
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 100.0,
+    "consonance": 100.0,
+    "melody_chord_distance": 100.0,
+    "different_chords": 100.0,
+    "evenness": 99.99999999999999,
+    "songs_not_stuck": 100.0,
+    "changes_per_bar": 100.0,
+    "changes_slow_songs": 100.0,
+    "changes_fast_songs": 100.0,
+    "jump_size": 100.0,
+    "moves_by_fourth_or_fifth": 100.0,
+    "changes_on_strong_beats": 100.0,
+    "repeated_melody_same_chords": 100.0,
+    "pattern_returns": 100.0,
+    "full_cadences": 100.0,
+    "function_share": 100.0,
+    "function_moves": 100.0
+   },
+   "functions": {
+    "T": 0.4585518913522337,
+    "PD": 0.31679951824794383,
+    "D": 0.20913427253854808,
+    "other": 0.015514317861274425
+   },
+   "roman": {
+    "0": 0.1862193556566249,
+    "2": 0.00646561970112356,
+    "14": 0.005831735416699681,
+    "15": 0.0933236137743055,
+    "16": 0.007368904806427587,
+    "28": 0.015197375719062486,
+    "29": 0.047477932903348494,
+    "30": 0.013422499722675625,
+    "35": 0.2006560702343787,
+    "36": 0.005451404846045354,
+    "49": 0.13807584425463132,
+    "51": 0.025719854840498865,
+    "55": 0.010237231193445636,
+    "64": 0.20951460310920242,
+    "70": 0.0043579544554141645
+   },
+   "total_minus_R06": null
+  },
+  "R06 best": {
+   "total": 75.94104244221266,
+   "groups": {
+    "fits the melody": 81.76215219022625,
+    "varied enough": 51.926067158088756,
+    "speed": 72.64671102631895,
+    "moves naturally": 92.5658335029295,
+    "repeats": 81.6297706369237,
+    "tonic, subdominant, dominant": 75.11572013878889
+   },
+   "measures": {
+    "exact": 0.3838010871115478,
+    "same_if_relative": 0.49628385338256503,
+    "same_function": 0.5296103196361505,
+    "sung_notes_in_chord": 0.6518470337570261,
+    "consonance": 0.5072855531687851,
+    "melody_chord_distance": 1.1198704232063725,
+    "different_chords": 3.9952153110047846,
+    "evenness": 0.8982560722954206,
+    "songs_not_stuck": 0.28708133971291866,
+    "changes_per_bar": 0.7539854610381329,
+    "changes_slow_songs": 0.762024562216558,
+    "changes_fast_songs": 0.7401668011837503,
+    "jump_size": 1.304181241387402,
+    "moves_by_fourth_or_fifth": 0.4649018944519621,
+    "changes_on_strong_beats": 0.826031799729364,
+    "repeated_melody_same_chords": 0.835425219941349,
+    "pattern_returns": 0.6108118325300066,
+    "full_cadences": 0.8177107269068031
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 81.21667303055966,
+    "consonance": 72.70913121903246,
+    "melody_chord_distance": 91.36065232108663,
+    "different_chords": 57.905686546463244,
+    "evenness": 62.158229213517295,
+    "songs_not_stuck": 35.714285714285715,
+    "changes_per_bar": 72.10195743642905,
+    "changes_slow_songs": 64.28731009830207,
+    "changes_fast_songs": 81.55086554422576,
+    "jump_size": 95.81067298246425,
+    "moves_by_fourth_or_fifth": 90.22910045573867,
+    "changes_on_strong_beats": 91.65772707058557,
+    "repeated_melody_same_chords": 91.77835051546393,
+    "pattern_returns": 71.48119075838348,
+    "full_cadences": 56.147986942328615,
+    "function_share": 82.37643218230512,
+    "function_moves": 86.8227412917329
+   },
+   "functions": {
+    "T": 0.6347875695291825,
+    "PD": 0.17666355006893492,
+    "D": 0.18854888040188264,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 0.311680902651221,
+    "15": 0.015466776539942634,
+    "35": 0.1611809264218817,
+    "49": 0.17658431453338194,
+    "51": 0.00808202462640445,
+    "64": 0.3227421834144177
+   },
+   "total_minus_R06": [
+    0.0,
+    0.0
+   ]
+  },
+  "R12 half-bar": {
+   "total": 77.03826092032025,
+   "groups": {
+    "fits the melody": 82.26081130278602,
+    "varied enough": 54.13745283320025,
+    "speed": 70.04551483907096,
+    "moves naturally": 94.382364605919,
+    "repeats": 84.19210461696744,
+    "tonic, subdominant, dominant": 77.21131732397788
+   },
+   "measures": {
+    "exact": 0.38766778124653345,
+    "same_if_relative": 0.5043500309018588,
+    "same_function": 0.5367256707288085,
+    "sung_notes_in_chord": 0.6469151305725571,
+    "consonance": 0.5038560328931816,
+    "melody_chord_distance": 1.1245517024824074,
+    "different_chords": 4.086124401913875,
+    "evenness": 0.9234749257549922,
+    "songs_not_stuck": 0.3157894736842105,
+    "changes_per_bar": 0.7265654890957786,
+    "changes_slow_songs": 0.7368664967393823,
+    "changes_fast_songs": 0.7124024751143395,
+    "jump_size": 1.2978842014150767,
+    "moves_by_fourth_or_fifth": 0.48069159206599965,
+    "changes_on_strong_beats": 0.8976654379497981,
+    "repeated_melody_same_chords": 0.841524926686217,
+    "pattern_returns": 0.648876404494382,
+    "full_cadences": 0.812956594773624
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 81.83584662756131,
+    "consonance": 73.20402941109212,
+    "melody_chord_distance": 91.74255786970467,
+    "different_chords": 59.22330097087378,
+    "evenness": 63.90334324301268,
+    "songs_not_stuck": 39.285714285714285,
+    "changes_per_bar": 69.47984633209342,
+    "changes_slow_songs": 62.16487935656837,
+    "changes_fast_songs": 78.4918188285511,
+    "jump_size": 96.27552465173349,
+    "moves_by_fourth_or_fifth": 87.26526618924058,
+    "changes_on_strong_beats": 99.60630297678287,
+    "repeated_melody_same_chords": 92.44845360824742,
+    "pattern_returns": 75.93575562568746,
+    "full_cadences": 55.82154515778019,
+    "function_share": 84.64256849912049,
+    "function_moves": 91.16983831503298
+   },
+   "functions": {
+    "T": 0.6121262063610288,
+    "PD": 0.20612332218753465,
+    "D": 0.18175047145143655,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 0.31626071660618355,
+    "15": 0.022645516061043057,
+    "35": 0.18322425241272206,
+    "49": 0.16767824033722645,
+    "51": 0.009302251873920416,
+    "64": 0.2952316054704214
+   },
+   "total_minus_R06": [
+    0.5075566578205528,
+    1.6118006843624182
+   ]
+  },
+  "R13 clean": {
+   "total": 76.62834533473684,
+   "groups": {
+    "fits the melody": 81.62369914247074,
+    "varied enough": 53.609870278845555,
+    "speed": 73.10455707007485,
+    "moves naturally": 92.18726916631415,
+    "repeats": 82.50657675139097,
+    "tonic, subdominant, dominant": 76.73809959932471
+   },
+   "measures": {
+    "exact": 0.38465683089552,
+    "same_if_relative": 0.5003407128028778,
+    "same_function": 0.5319556914885187,
+    "sung_notes_in_chord": 0.6540913133754445,
+    "consonance": 0.5068669394114573,
+    "melody_chord_distance": 1.1174588130863374,
+    "different_chords": 4.110047846889952,
+    "evenness": 0.9127953725528302,
+    "songs_not_stuck": 0.3062200956937799,
+    "changes_per_bar": 0.762083917867619,
+    "changes_slow_songs": 0.7699692144725082,
+    "changes_fast_songs": 0.7395211191821361,
+    "jump_size": 1.3030566683925622,
+    "moves_by_fourth_or_fifth": 0.4796251359718852,
+    "changes_on_strong_beats": 0.8400133880010041,
+    "repeated_melody_same_chords": 0.8407624633431086,
+    "pattern_returns": 0.6207862545522458,
+    "full_cadences": 0.8921921303266088
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 80.93800716200133,
+    "consonance": 72.76918059342444,
+    "melody_chord_distance": 91.16390967198647,
+    "different_chords": 59.57004160887656,
+    "evenness": 63.16433113242199,
+    "songs_not_stuck": 38.095238095238095,
+    "changes_per_bar": 72.87639490212818,
+    "changes_slow_songs": 64.95755138516533,
+    "changes_fast_songs": 81.479724922931,
+    "jump_size": 95.89336017333403,
+    "moves_by_fourth_or_fifth": 87.45930225606067,
+    "changes_on_strong_beats": 93.20914506954779,
+    "repeated_melody_same_chords": 92.36469072164948,
+    "pattern_returns": 72.64846278113245,
+    "full_cadences": 61.262241566920565,
+    "function_share": 82.9786222525078,
+    "function_moves": 85.9734349785458
+   },
+   "functions": {
+    "T": 0.6287656688271556,
+    "PD": 0.1746192732516679,
+    "D": 0.19661505792117648,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 0.32210829912999384,
+    "15": 0.02022090867312172,
+    "35": 0.15409726954344485,
+    "49": 0.18051439709680997,
+    "51": 0.011885330332947721,
+    "64": 0.3060868738411803
+   },
+   "total_minus_R06": [
+    0.1256859588343776,
+    1.2483826917065326
+   ]
+  },
+  "structured": {
+   "total": 81.92105264021617,
+   "groups": {
+    "fits the melody": 82.63105311529978,
+    "varied enough": 65.1385955913283,
+    "speed": 72.27486898857636,
+    "moves naturally": 89.75674355468702,
+    "repeats": 91.9868142851783,
+    "tonic, subdominant, dominant": 89.73824030622728
+   },
+   "measures": {
+    "exact": 0.36993486838977546,
+    "same_if_relative": 0.49141879149961176,
+    "same_function": 0.521766001616405,
+    "sung_notes_in_chord": 0.6424772607392613,
+    "consonance": 0.5027647618759336,
+    "melody_chord_distance": 1.1292900025118897,
+    "different_chords": 4.138755980861244,
+    "evenness": 1.1141282694517012,
+    "songs_not_stuck": 0.4688995215311005,
+    "changes_per_bar": 0.758576712154062,
+    "changes_slow_songs": 0.8194908802012645,
+    "changes_fast_songs": 0.6820554210384718,
+    "jump_size": 1.3312478353934798,
+    "moves_by_fourth_or_fifth": 0.4918459986550101,
+    "changes_on_strong_beats": 1.0,
+    "repeated_melody_same_chords": 0.9920234604105572,
+    "pattern_returns": 0.787986449640585,
+    "full_cadences": 1.2550908831592793
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 82.40112240808122,
+    "consonance": 73.3629216837805,
+    "melody_chord_distance": 92.12911525403764,
+    "different_chords": 59.9861303744799,
+    "evenness": 77.09632306617168,
+    "songs_not_stuck": 58.33333333333333,
+    "changes_per_bar": 72.54100859808526,
+    "changes_slow_songs": 69.13538873994639,
+    "changes_fast_songs": 75.14820962769741,
+    "jump_size": 93.86267463225552,
+    "moves_by_fourth_or_fifth": 85.28620716906998,
+    "changes_on_strong_beats": 90.12134886273553,
+    "repeated_melody_same_chords": 91.7583067281542,
+    "pattern_returns": 92.2153218422024,
+    "full_cadences": 86.18063112078346,
+    "function_share": 92.61049395432865,
+    "function_moves": 90.42359584356976
+   },
+   "functions": {
+    "T": 0.517281270304106,
+    "PD": 0.25841877565250465,
+    "D": 0.22429995404338937,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 0.2762467711519262,
+    "15": 0.03229640429139661,
+    "29": 0.004278718919861179,
+    "30": 0.005308780882049982,
+    "35": 0.22547263996957356,
+    "49": 0.20468123544047034,
+    "51": 0.011045433656086082,
+    "64": 0.23650222651854905
+   },
+   "total_minus_R06": [
+    4.345592370129211,
+    7.361812830953214
+   ]
+  },
+  "more changes": {
+   "total": 86.16791508370734,
+   "groups": {
+    "fits the melody": 83.1278688038809,
+    "varied enough": 70.08612861916833,
+    "speed": 93.21225511867561,
+    "moves naturally": 89.85201573067116,
+    "repeats": 92.41236099599314,
+    "tonic, subdominant, dominant": 88.31686123385487
+   },
+   "measures": {
+    "exact": 0.3635009429028731,
+    "same_if_relative": 0.4866171180451009,
+    "same_function": 0.5166949273410139,
+    "sung_notes_in_chord": 0.6386979380780132,
+    "consonance": 0.49757702034374246,
+    "melody_chord_distance": 1.1322070666941755,
+    "different_chords": 4.2631578947368425,
+    "evenness": 1.1391290544434753,
+    "songs_not_stuck": 0.5598086124401914,
+    "changes_per_bar": 0.9727713301874761,
+    "changes_slow_songs": 1.036777119401503,
+    "changes_fast_songs": 0.8998654829163304,
+    "jump_size": 1.2776156223526534,
+    "moves_by_fourth_or_fifth": 0.5138643067846608,
+    "changes_on_strong_beats": 1.0,
+    "repeated_melody_same_chords": 0.993900293255132,
+    "pattern_returns": 0.7967397238904922,
+    "full_cadences": 1.1869483225837123
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 82.88870880951265,
+    "consonance": 74.12780402396355,
+    "melody_chord_distance": 92.36709357816649,
+    "different_chords": 61.789181692094324,
+    "evenness": 78.82634702255353,
+    "songs_not_stuck": 69.64285714285715,
+    "changes_per_bar": 93.02396487590707,
+    "changes_slow_songs": 87.46648793565686,
+    "changes_fast_songs": 99.1463125444629,
+    "jump_size": 97.80287610943297,
+    "moves_by_fourth_or_fifth": 81.63182221984498,
+    "changes_on_strong_beats": 90.12134886273553,
+    "repeated_melody_same_chords": 91.58503481647587,
+    "pattern_returns": 93.2396871755104,
+    "full_cadences": 81.50163220892274,
+    "function_share": 93.2015910495539,
+    "function_moves": 90.24736044308797
+   },
+   "functions": {
+    "T": 0.51499928688018,
+    "PD": 0.2643297466047573,
+    "D": 0.22067096651506268,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 0.27264947783782073,
+    "15": 0.031900226613631684,
+    "29": 0.00448473131229894,
+    "30": 0.00505522716828043,
+    "35": 0.2320333423133607,
+    "49": 0.20225662805254901,
+    "51": 0.010157995657892651,
+    "64": 0.2372945818740789
+   },
+   "total_minus_R06": [
+    8.41749781880681,
+    11.417824585038648
+   ]
+  },
+  "control: always I": {
+   "total": 26.67206248004433,
+   "groups": {
+    "fits the melody": 94.40286246474777,
+    "varied enough": 4.831252889505317,
+    "speed": 0.0,
+    "moves naturally": 0.0,
+    "repeats": 45.51319648093842,
+    "tonic, subdominant, dominant": 15.285063045074457
+   },
+   "measures": {
+    "exact": 0.1862193556566249,
+    "same_if_relative": 0.4039903015704483,
+    "same_function": 0.4585518913522337,
+    "sung_notes_in_chord": 0.482448252383105,
+    "consonance": 0.34559489261590315,
+    "melody_chord_distance": 1.245929645435668,
+    "different_chords": 1.0,
+    "evenness": 0.0,
+    "songs_not_stuck": 0.0,
+    "changes_per_bar": 0.0,
+    "changes_slow_songs": 0.0,
+    "changes_fast_songs": 0.0,
+    "jump_size": 0.0,
+    "moves_by_fourth_or_fifth": 0.0,
+    "changes_on_strong_beats": 0.0,
+    "repeated_melody_same_chords": 1.0,
+    "pattern_returns": 0.0,
+    "full_cadences": 0.0
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 91.12968076954128,
+    "consonance": 93.69703884060446,
+    "melody_chord_distance": 98.38186778409757,
+    "different_chords": 14.49375866851595,
+    "evenness": 0.0,
+    "songs_not_stuck": 0.0,
+    "changes_per_bar": 0.0,
+    "changes_slow_songs": 0.0,
+    "changes_fast_songs": 0.0,
+    "jump_size": 0.0,
+    "moves_by_fourth_or_fifth": 0.0,
+    "changes_on_strong_beats": 0.0,
+    "repeated_melody_same_chords": 91.02639296187684,
+    "pattern_returns": 0.0,
+    "full_cadences": 0.0,
+    "function_share": 45.85518913522337,
+    "function_moves": 0.0
+   },
+   "functions": {
+    "T": 1.0,
+    "PD": 0.0,
+    "D": 0.0,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 1.0
+   },
+   "total_minus_R06": [
+    -51.74131144417015,
+    -47.1704654044183
+   ]
+  },
+  "control: another song": {
+   "total": 84.38960484452068,
+   "groups": {
+    "fits the melody": 79.61202036958765,
+    "varied enough": 96.58653320480941,
+    "speed": 85.72305716516435,
+    "moves naturally": 85.35574192861054,
+    "repeats": 64.31084811977999,
+    "tonic, subdominant, dominant": 94.74942827917216
+   },
+   "measures": {
+    "exact": 0.15056336465778172,
+    "same_if_relative": 0.29418569640112197,
+    "same_function": 0.35126697621349223,
+    "sung_notes_in_chord": 0.4145894984482881,
+    "consonance": 0.2505728631465668,
+    "melody_chord_distance": 1.3238762961771486,
+    "different_chords": 6.837320574162679,
+    "evenness": 1.4133771539428708,
+    "songs_not_stuck": 0.7464114832535885,
+    "changes_per_bar": 1.0529906899630148,
+    "changes_slow_songs": 0.9700420404515211,
+    "changes_fast_songs": 1.193866020984665,
+    "jump_size": 1.2316674825587413,
+    "moves_by_fourth_or_fifth": 0.41349239992733,
+    "changes_on_strong_beats": 0.5310361533337371,
+    "repeated_melody_same_chords": 0.36381231671554254,
+    "pattern_returns": 0.7575539568345324,
+    "full_cadences": 1.3232334437348463
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 78.31183646613164,
+    "consonance": 67.9348445022852,
+    "melody_chord_distance": 92.58938014034612,
+    "different_chords": 99.09847434119278,
+    "evenness": 97.80398241609257,
+    "songs_not_stuck": 92.85714285714286,
+    "changes_per_bar": 99.30963483316177,
+    "changes_slow_songs": 81.83646112600536,
+    "changes_fast_songs": 76.02307553632595,
+    "jump_size": 98.56929168300749,
+    "moves_by_fourth_or_fifth": 98.57336628010297,
+    "changes_on_strong_beats": 58.92456782272112,
+    "repeated_melody_same_chords": 39.96778350515464,
+    "pattern_returns": 88.65391273440535,
+    "full_cadences": 90.85963003264419,
+    "function_share": 96.14598355070282,
+    "function_moves": 97.24267125416947
+   },
+   "functions": {
+    "T": 0.49709205584520544,
+    "PD": 0.29371028318780407,
+    "D": 0.19373088442704783,
+    "other": 0.015466776539942634
+   },
+   "roman": {
+    "0": 0.2033342313360696,
+    "2": 0.0066240907722295295,
+    "14": 0.004785826347400282,
+    "15": 0.09131103117125969,
+    "16": 0.008145413054846838,
+    "28": 0.01318479311601667,
+    "29": 0.046907437047367,
+    "30": 0.016512685609242034,
+    "35": 0.17900892192130327,
+    "36": 0.005118615596722818,
+    "49": 0.12199103053737541,
+    "51": 0.02299415241747619,
+    "55": 0.011330681584076827,
+    "64": 0.23117759852938846,
+    "70": 0.004072706527423419
+   },
+   "total_minus_R06": [
+    4.487895329285455,
+    10.194042453583283
+   ]
+  }
+ },
+ "test": {
+  "real": {
+   "total": 100.0,
+   "groups": {
+    "fits the melody": 100.0,
+    "varied enough": 100.0,
+    "speed": 100.0,
+    "moves naturally": 100.0,
+    "repeats": 100.0,
+    "tonic, subdominant, dominant": 100.0
+   },
+   "measures": {
+    "exact": 1.0,
+    "same_if_relative": 1.0,
+    "same_function": 1.0,
+    "sung_notes_in_chord": 0.5441816954044996,
+    "consonance": 0.37658466535664137,
+    "melody_chord_distance": 1.2388050927560592,
+    "different_chords": 8.47196261682243,
+    "evenness": 1.574793779079861,
+    "songs_not_stuck": 0.822429906542056,
+    "changes_per_bar": 1.0573268968350622,
+    "changes_slow_songs": 1.3329536150368446,
+    "changes_fast_songs": 0.8292246359124563,
+    "jump_size": 1.2407936597884113,
+    "moves_by_fourth_or_fifth": 0.4356924784901471,
+    "changes_on_strong_beats": 0.8804329725228975,
+    "repeated_melody_same_chords": 0.8651539325178751,
+    "pattern_returns": 0.7687329950731672,
+    "full_cadences": 1.5953642480769512
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 100.0,
+    "consonance": 100.0,
+    "melody_chord_distance": 100.0,
+    "different_chords": 100.0,
+    "evenness": 100.0,
+    "songs_not_stuck": 99.99999999999999,
+    "changes_per_bar": 100.0,
+    "changes_slow_songs": 100.0,
+    "changes_fast_songs": 100.0,
+    "jump_size": 100.0,
+    "moves_by_fourth_or_fifth": 100.0,
+    "changes_on_strong_beats": 99.99999999999999,
+    "repeated_melody_same_chords": 100.0,
+    "pattern_returns": 100.0,
+    "full_cadences": 100.0,
+    "function_share": 100.0,
+    "function_moves": 100.0
+   },
+   "functions": {
+    "T": 0.4692239202463838,
+    "PD": 0.2923764067084118,
+    "D": 0.21711841894002423,
+    "other": 0.02128125410518019
+   },
+   "roman": {
+    "0": 0.22305907080614792,
+    "2": 0.006115806220898834,
+    "14": 0.006130402417130096,
+    "15": 0.0927442308534396,
+    "16": 0.00868473675760097,
+    "28": 0.016391528367707374,
+    "29": 0.04301499029352951,
+    "30": 0.01820145670038388,
+    "35": 0.17045437958867918,
+    "36": 0.00417451212214097,
+    "49": 0.12316270379938987,
+    "51": 0.03193647735400155,
+    "55": 0.015793084322225627,
+    "63": 0.004189108318372232,
+    "64": 0.17944563646713665,
+    "65": 0.00745865627417495
+   },
+   "total_minus_R06": null
+  },
+  "R06 best": {
+   "total": 74.91577841357257,
+   "groups": {
+    "fits the melody": 80.80185130549022,
+    "varied enough": 49.4822805682453,
+    "speed": 71.92586898789285,
+    "moves naturally": 89.59800660256032,
+    "repeats": 86.665883711598,
+    "tonic, subdominant, dominant": 71.02077930564873
+   },
+   "measures": {
+    "exact": 0.3531841602078498,
+    "same_if_relative": 0.4824042854432135,
+    "same_function": 0.5256090262877494,
+    "sung_notes_in_chord": 0.6742413413399673,
+    "consonance": 0.5342619562282805,
+    "melody_chord_distance": 1.1298947366219194,
+    "different_chords": 4.336448598130841,
+    "evenness": 0.9500596029929624,
+    "songs_not_stuck": 0.3037383177570093,
+    "changes_per_bar": 0.7376344401567062,
+    "changes_slow_songs": 0.8320102523940052,
+    "changes_fast_songs": 0.6931901391261899,
+    "jump_size": 1.2651017773745514,
+    "moves_by_fourth_or_fifth": 0.5681094844048377,
+    "changes_on_strong_beats": 0.8278166772756206,
+    "repeated_melody_same_chords": 0.8400992731785144,
+    "pattern_returns": 0.5859878231712697,
+    "full_cadences": 0.6889404621155727
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 80.71022377877468,
+    "consonance": 70.48689523304435,
+    "melody_chord_distance": 91.20843490465163,
+    "different_chords": 51.18587975730833,
+    "evenness": 60.329143765609395,
+    "songs_not_stuck": 36.93181818181818,
+    "changes_per_bar": 69.76408548431863,
+    "changes_slow_songs": 62.418545027240675,
+    "changes_fast_songs": 83.5949764521193,
+    "jump_size": 98.07856426883009,
+    "moves_by_fourth_or_fifth": 76.69163963115082,
+    "changes_on_strong_beats": 94.02381590770004,
+    "repeated_melody_same_chords": 97.10402294925208,
+    "pattern_returns": 76.22774447394391,
+    "full_cadences": 43.18389752973467,
+    "function_share": 83.13117601553036,
+    "function_moves": 86.74726437168117
+   },
+   "functions": {
+    "T": 0.6379121600910803,
+    "PD": 0.179577002233218,
+    "D": 0.18245245289077666,
+    "other": 5.838478492504853e-05
+   },
+   "roman": {
+    "0": 0.3616061654332881,
+    "15": 0.022697085139612615,
+    "35": 0.1566463779539052,
+    "49": 0.1709944388492359,
+    "51": 0.004977302914860387,
+    "64": 0.2758681087708543
+   },
+   "total_minus_R06": [
+    0.0,
+    0.0
+   ]
+  },
+  "R12 half-bar": {
+   "total": 75.68856148178124,
+   "groups": {
+    "fits the melody": 81.2926120907715,
+    "varied enough": 51.017466412770005,
+    "speed": 69.93053431357949,
+    "moves naturally": 90.47029719023885,
+    "repeats": 88.16674768391931,
+    "tonic, subdominant, dominant": 73.2537111994083
+   },
+   "measures": {
+    "exact": 0.3549357037556013,
+    "same_if_relative": 0.4835573849454832,
+    "same_function": 0.5277692633299762,
+    "sung_notes_in_chord": 0.669228491444457,
+    "consonance": 0.5301486371140252,
+    "melody_chord_distance": 1.1338691849851643,
+    "different_chords": 4.457943925233645,
+    "evenness": 0.9731606455447014,
+    "songs_not_stuck": 0.3177570093457944,
+    "changes_per_bar": 0.7172684988188341,
+    "changes_slow_songs": 0.805097718130362,
+    "changes_fast_songs": 0.6762671873728745,
+    "jump_size": 1.2598337762071727,
+    "moves_by_fourth_or_fifth": 0.5830128467392194,
+    "changes_on_strong_beats": 0.8966533016938057,
+    "repeated_melody_same_chords": 0.8351947054304792,
+    "pattern_returns": 0.613421052631579,
+    "full_cadences": 0.7312694311862329
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 81.31478297194768,
+    "consonance": 71.03378920422368,
+    "melody_chord_distance": 91.52926409614314,
+    "different_chords": 52.619966905681196,
+    "evenness": 61.79606869626518,
+    "songs_not_stuck": 38.63636363636363,
+    "changes_per_bar": 67.83791285040245,
+    "changes_slow_songs": 60.399529964747344,
+    "changes_fast_songs": 81.5541601255887,
+    "jump_size": 98.48868027049701,
+    "moves_by_fourth_or_fifth": 74.73119690706088,
+    "changes_on_strong_beats": 98.1910143931587,
+    "repeated_melody_same_chords": 96.53712178129909,
+    "pattern_returns": 79.79637358653953,
+    "full_cadences": 45.837145471180236,
+    "function_share": 84.61998803111909,
+    "function_moves": 89.30400009592556
+   },
+   "functions": {
+    "T": 0.6230240399351928,
+    "PD": 0.2022594911765994,
+    "D": 0.1746142955145889,
+    "other": 0.00010217337361883493
+   },
+   "roman": {
+    "0": 0.370568229919283,
+    "15": 0.031221263738669704,
+    "28": 0.0040869349447533974,
+    "30": 0.005400592605566989,
+    "35": 0.17026462903767278,
+    "49": 0.1577702850637124,
+    "51": 0.007356482900556115,
+    "64": 0.25187196216665936
+   },
+   "total_minus_R06": [
+    0.2386412926801338,
+    1.281591130345735
+   ]
+  },
+  "R13 clean": {
+   "total": 76.00751121536061,
+   "groups": {
+    "fits the melody": 80.61377554697083,
+    "varied enough": 52.03980494159541,
+    "speed": 74.56841646188258,
+    "moves naturally": 89.56331966900011,
+    "repeats": 86.51218544974328,
+    "tonic, subdominant, dominant": 72.74756522297143
+   },
+   "measures": {
+    "exact": 0.354585395046051,
+    "same_if_relative": 0.48422880997212125,
+    "same_function": 0.5266453562201691,
+    "sung_notes_in_chord": 0.6775028297453726,
+    "consonance": 0.5338315985735282,
+    "melody_chord_distance": 1.1270143448727823,
+    "different_chords": 4.5514018691588785,
+    "evenness": 0.9861921898898663,
+    "songs_not_stuck": 0.32710280373831774,
+    "changes_per_bar": 0.7662171877980426,
+    "changes_slow_songs": 0.861628279520131,
+    "changes_fast_songs": 0.7180864046863559,
+    "jump_size": 1.2570742470184253,
+    "moves_by_fourth_or_fifth": 0.580543852929912,
+    "changes_on_strong_beats": 0.8358483339716584,
+    "repeated_melody_same_chords": 0.8425811026413756,
+    "pattern_returns": 0.5814195337550915,
+    "full_cadences": 0.745865627417495
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 80.32168597864316,
+    "consonance": 70.54371947313116,
+    "melody_chord_distance": 90.97592118913816,
+    "different_chords": 53.72311086596802,
+    "evenness": 62.62357668609094,
+    "songs_not_stuck": 39.772727272727266,
+    "changes_per_bar": 72.46738828753816,
+    "changes_slow_songs": 64.64052985792117,
+    "changes_fast_songs": 86.59733124018838,
+    "jump_size": 98.7048826058899,
+    "moves_by_fourth_or_fifth": 75.04902106727629,
+    "changes_on_strong_beats": 94.9360553338341,
+    "repeated_melody_same_chords": 97.39088860050543,
+    "pattern_returns": 75.63348229898114,
+    "full_cadences": 46.75205855443732,
+    "function_share": 84.39520660915764,
+    "function_moves": 87.09543050531933
+   },
+   "functions": {
+    "T": 0.6252718541548072,
+    "PD": 0.18037979302593743,
+    "D": 0.1942315832494052,
+    "other": 0.00011676956985009706
+   },
+   "roman": {
+    "0": 0.37245113923311585,
+    "15": 0.02792252339040446,
+    "35": 0.15166907503904484,
+    "49": 0.17356336938593803,
+    "51": 0.013443096728992425,
+    "64": 0.25203252032520324
+   },
+   "total_minus_R06": [
+    0.6011381991428582,
+    1.5312119580018497
+   ]
+  },
+  "structured": {
+   "total": 79.5197732871879,
+   "groups": {
+    "fits the melody": 81.61716853708224,
+    "varied enough": 61.56146666618617,
+    "speed": 70.84475990783363,
+    "moves naturally": 85.60233225139591,
+    "repeats": 93.95183382302818,
+    "tonic, subdominant, dominant": 83.5410785376012
+   },
+   "measures": {
+    "exact": 0.3439155756009984,
+    "same_if_relative": 0.47844871626454144,
+    "same_function": 0.5166469618017545,
+    "sung_notes_in_chord": 0.6652320704102316,
+    "consonance": 0.5283593860265228,
+    "melody_chord_distance": 1.13689948986833,
+    "different_chords": 4.4953271028037385,
+    "evenness": 1.1511813113005782,
+    "songs_not_stuck": 0.48130841121495327,
+    "changes_per_bar": 0.7321761331122622,
+    "changes_slow_songs": 0.7919974369014987,
+    "changes_fast_songs": 0.69546822878529,
+    "jump_size": 1.294170078920855,
+    "moves_by_fourth_or_fifth": 0.597755511022044,
+    "changes_on_strong_beats": 1.0,
+    "repeated_melody_same_chords": 0.9823908290492229,
+    "pattern_returns": 0.7699842022116904,
+    "full_cadences": 1.0509261286508735
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 81.80328634320301,
+    "consonance": 71.27434002615361,
+    "melody_chord_distance": 91.77387924189007,
+    "different_chords": 53.061224489795926,
+    "evenness": 73.10044823603532,
+    "songs_not_stuck": 58.52272727272728,
+    "changes_per_bar": 69.24784901470997,
+    "changes_slow_songs": 59.41672898194637,
+    "changes_fast_songs": 83.86970172684457,
+    "jump_size": 95.87562562279668,
+    "moves_by_fourth_or_fifth": 72.88807387910131,
+    "changes_on_strong_beats": 88.04329725228975,
+    "repeated_melody_same_chords": 88.06616541353384,
+    "pattern_returns": 99.83750223252252,
+    "full_cadences": 65.87374199451051,
+    "function_share": 93.56307746201341,
+    "function_moves": 91.18641615627963
+   },
+   "functions": {
+    "T": 0.5331844521317745,
+    "PD": 0.24904030009779451,
+    "D": 0.21752711243449957,
+    "other": 0.0002481353359314563
+   },
+   "roman": {
+    "0": 0.3285165885770168,
+    "15": 0.034782735619097664,
+    "28": 0.00664126928522427,
+    "30": 0.010202741165652231,
+    "35": 0.21357154325582753,
+    "49": 0.1874151596094058,
+    "51": 0.013238749981754755,
+    "64": 0.2009458335157858
+   },
+   "total_minus_R06": [
+    3.139467316635808,
+    5.791866269312317
+   ]
+  },
+  "more changes": {
+   "total": 82.7131020231652,
+   "groups": {
+    "fits the melody": 82.10390434990819,
+    "varied enough": 64.75891746306485,
+    "speed": 85.40177503418067,
+    "moves naturally": 86.48130846602868,
+    "repeats": 94.14572751670616,
+    "tonic, subdominant, dominant": 83.38697930910276
+   },
+   "measures": {
+    "exact": 0.34130285647560243,
+    "same_if_relative": 0.47555866941075153,
+    "same_function": 0.5137861073404271,
+    "sung_notes_in_chord": 0.6617384676653645,
+    "consonance": 0.5228817045986552,
+    "melody_chord_distance": 1.1403887869412013,
+    "different_chords": 4.616822429906542,
+    "evenness": 1.1812325536240817,
+    "songs_not_stuck": 0.5327102803738317,
+    "changes_per_bar": 0.9573753173007792,
+    "changes_slow_songs": 1.014559823430992,
+    "changes_fast_songs": 0.9260434464242129,
+    "jump_size": 1.2487205846707468,
+    "moves_by_fourth_or_fifth": 0.6048307994114762,
+    "changes_on_strong_beats": 1.0,
+    "repeated_melody_same_chords": 0.9773089877681262,
+    "pattern_returns": 0.7705255420801176,
+    "full_cadences": 1.0582242267665047
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 82.23516116939534,
+    "consonance": 72.02100628969107,
+    "melody_chord_distance": 92.05554559063815,
+    "different_chords": 54.495311638168786,
+    "evenness": 75.00871347829849,
+    "songs_not_stuck": 64.77272727272727,
+    "changes_per_bar": 90.54676658340273,
+    "changes_slow_songs": 76.1136630701848,
+    "changes_fast_songs": 89.54489544895449,
+    "jump_size": 99.36519626731183,
+    "moves_by_fourth_or_fifth": 72.03543187848449,
+    "changes_on_strong_beats": 88.04329725228975,
+    "repeated_melody_same_chords": 88.52409456436303,
+    "pattern_returns": 99.76736046904931,
+    "full_cadences": 66.33119853613907,
+    "function_share": 94.72347506239875,
+    "function_moves": 89.10626432877046
+   },
+   "functions": {
+    "T": 0.5219891696223964,
+    "PD": 0.26089241143757935,
+    "D": 0.2167389178380114,
+    "other": 0.0003795011020128155
+   },
+   "roman": {
+    "0": 0.31717534410532616,
+    "15": 0.03743924333318737,
+    "28": 0.005911459473661164,
+    "30": 0.010275722146808542,
+    "35": 0.2227525506852914,
+    "49": 0.18932726131570113,
+    "51": 0.01122447490184058,
+    "64": 0.20157346995373004
+   },
+   "total_minus_R06": [
+    5.980956601953856,
+    9.37035518579942
+   ]
+  },
+  "control: always I": {
+   "total": 26.03169223751308,
+   "groups": {
+    "fits the melody": 93.35711266594895,
+    "varied enough": 3.9345467916896495,
+    "speed": 0.0,
+    "moves naturally": 0.0,
+    "repeats": 43.25769662589376,
+    "tonic, subdominant, dominant": 15.640797341546127
+   },
+   "measures": {
+    "exact": 0.22305907080614792,
+    "same_if_relative": 0.4106347885740976,
+    "same_function": 0.4692239202463838,
+    "sung_notes_in_chord": 0.4868565892704869,
+    "consonance": 0.35063119852525376,
+    "melody_chord_distance": 1.270604196276996,
+    "different_chords": 1.0,
+    "evenness": 0.0,
+    "songs_not_stuck": 0.0,
+    "changes_per_bar": 0.0,
+    "changes_slow_songs": 0.0,
+    "changes_fast_songs": 0.0,
+    "jump_size": 0.0,
+    "moves_by_fourth_or_fifth": 0.0,
+    "changes_on_strong_beats": 0.0,
+    "repeated_melody_same_chords": 1.0,
+    "pattern_returns": 0.0,
+    "full_cadences": 0.0
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 89.46581507277602,
+    "consonance": 93.10819870830146,
+    "melody_chord_distance": 97.49732421676934,
+    "different_chords": 11.803640375068948,
+    "evenness": 0.0,
+    "songs_not_stuck": 0.0,
+    "changes_per_bar": 0.0,
+    "changes_slow_songs": 0.0,
+    "changes_fast_songs": 0.0,
+    "jump_size": 0.0,
+    "moves_by_fourth_or_fifth": 0.0,
+    "changes_on_strong_beats": 0.0,
+    "repeated_melody_same_chords": 86.51539325178751,
+    "pattern_returns": 0.0,
+    "full_cadences": 0.0,
+    "function_share": 46.922392024638384,
+    "function_moves": 0.0
+   },
+   "functions": {
+    "T": 1.0,
+    "PD": 0.0,
+    "D": 0.0,
+    "other": 0.0
+   },
+   "roman": {
+    "0": 1.0
+   },
+   "total_minus_R06": [
+    -50.8280546723967,
+    -47.01326965652546
+   ]
+  },
+  "control: another song": {
+   "total": 84.34087579000419,
+   "groups": {
+    "fits the melody": 78.22290561959973,
+    "varied enough": 97.59116468988906,
+    "speed": 81.67261917860554,
+    "moves naturally": 86.32165943311406,
+    "repeats": 64.5596328042122,
+    "tonic, subdominant, dominant": 97.67727301460458
+   },
+   "measures": {
+    "exact": 0.14491103618397047,
+    "same_if_relative": 0.2966530922041716,
+    "same_function": 0.3613288377048941,
+    "sung_notes_in_chord": 0.4123152154370959,
+    "consonance": 0.25171628346182906,
+    "melody_chord_distance": 1.3456657328827122,
+    "different_chords": 8.317757009345794,
+    "evenness": 1.543341564864155,
+    "songs_not_stuck": 0.794392523364486,
+    "changes_per_bar": 1.1089753935996949,
+    "changes_slow_songs": 1.058559681036631,
+    "changes_fast_songs": 1.1802131641038158,
+    "jump_size": 1.236499118209472,
+    "moves_by_fourth_or_fifth": 0.4403281291346917,
+    "changes_on_strong_beats": 0.5314633500926171,
+    "repeated_melody_same_chords": 0.3422561011640962,
+    "pattern_returns": 0.6884705537650161,
+    "full_cadences": 1.6581278918713782
+   },
+   "measure_scores": {
+    "sung_notes_in_chord": 75.76793172556364,
+    "consonance": 66.84188354388867,
+    "melody_chord_distance": 92.05890158934686,
+    "different_chords": 98.17981246552675,
+    "evenness": 98.00277251323135,
+    "songs_not_stuck": 96.59090909090908,
+    "changes_per_bar": 95.3426832495369,
+    "changes_slow_songs": 79.41459245807071,
+    "changes_fast_songs": 70.26058182820901,
+    "jump_size": 99.65388753036733,
+    "moves_by_fourth_or_fifth": 98.94722813787655,
+    "changes_on_strong_beats": 60.36386263109828,
+    "repeated_melody_same_chords": 39.560139334744896,
+    "pattern_returns": 89.5591262736795,
+    "full_cadences": 96.21478873239437,
+    "function_share": 98.82208696413714,
+    "function_moves": 97.99494334728223
+   },
+   "functions": {
+    "T": 0.48100305060501236,
+    "PD": 0.28913605114507157,
+    "D": 0.209032126227905,
+    "other": 0.020828772022011065
+   },
+   "roman": {
+    "0": 0.23202113529214285,
+    "2": 0.005546554567879611,
+    "14": 0.006626673088993009,
+    "15": 0.09086132153960678,
+    "16": 0.007823561179956503,
+    "28": 0.014245887521711843,
+    "29": 0.04002277006612077,
+    "30": 0.017690589832289706,
+    "35": 0.16836712352760871,
+    "36": 0.0047875523638539795,
+    "41": 0.004101531140984659,
+    "49": 0.11974719388127454,
+    "51": 0.028710717986892616,
+    "55": 0.015763891929763105,
+    "64": 0.18376611055159026,
+    "65": 0.008494986206594562
+   },
+   "total_minus_R06": [
+    5.39083054679152,
+    10.72431372392441
+   ]
+  }
+ }
+}
